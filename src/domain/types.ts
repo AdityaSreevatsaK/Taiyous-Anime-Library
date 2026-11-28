@@ -53,6 +53,7 @@ export interface AnimeProgress {
   comment?: string;
   tags: string[];
   collectionIds: string[];
+  favourite?: boolean;
 }
 export interface AnimeCollection {
   id: string;

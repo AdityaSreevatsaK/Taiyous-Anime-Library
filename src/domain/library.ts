@@ -90,10 +90,11 @@ function entry(v: unknown,p: string): AnimeEntry {
     synopsis:str(o.synopsis,p,20000,true),releaseYear:opt(o.releaseYear,x=>int(x,p,1800,2200)),artwork,seasons:arr(o.seasons,p,season)};
 }
 function progress(v: unknown,p: string): AnimeProgress {
-  const o=obj(v,p,['animeId','watchedEpisodeIds','status','updatedAt','rating','comment','tags','collectionIds']);
+  const o=obj(v,p,['animeId','watchedEpisodeIds','status','updatedAt','rating','comment','tags','collectionIds','favourite']);
+  if(o.favourite!==undefined&&typeof o.favourite!=='boolean')return fail(p,'invalid favourite');
   return {animeId:id(o.animeId,p),watchedEpisodeIds:ids(o.watchedEpisodeIds,p),status:status(o.status,p),
     updatedAt:str(o.updatedAt,p,40,true),rating:rating(o.rating,p),comment:opt(o.comment,x=>str(x,p,20000,true)),
-    tags:strings(o.tags,p),collectionIds:ids(o.collectionIds,p)};
+    tags:strings(o.tags,p),collectionIds:ids(o.collectionIds,p),favourite:o.favourite as boolean|undefined};
 }
 function annotation(v: unknown,p: string): SeasonAnnotation {
   const o=obj(v,p,['animeId','seasonId','status','rating']);

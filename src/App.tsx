@@ -10,6 +10,8 @@ import { CloudLibraryRepository, SignInRequired, signOut } from './domain/cloudL
 import { addAnime, addSeason, addEpisode, renameAnime, updateSeasonAnnotation, setArchived } from './domain/catalogueCommands';
 import { ImportTools, downloadBackup } from './components/ImportTools';
 import { MetadataTools } from './components/MetadataTools';
+import { CollectionManager, SeasonEditor } from './components/JournalTools';
+import { setFavourite, libraryStats } from './domain/journalTools';
 import './styles.css';
 
 const statuses: AnimeWatchStatus[] = ['planned', 'watching', 'paused', 'completed', 'dropped'];
@@ -44,6 +46,8 @@ export default function App() {
   const [sort, setSort] = useState('title');
   const [collectionFilter, setCollectionFilter] = useState('');
   const [showArchived,setShowArchived]=useState(false);
+  const [favouritesOnly,setFavouritesOnly]=useState(false);
+  const [manageCollections,setManageCollections]=useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const lock = useRef(false);
@@ -100,7 +104,8 @@ export default function App() {
   const matches = searchCatalogue(catalogue, query).filter(item =>
     (statusFilter === 'all' || progressFor(progress, item).status === statusFilter) &&
     (genreFilter === 'all' || item.genres.includes(genreFilter)) &&
-    (!collectionFilter || progressFor(progress,item).collectionIds.includes(collectionFilter)))
+    (!collectionFilter || progressFor(progress,item).collectionIds.includes(collectionFilter)) &&
+    (!favouritesOnly || progressFor(progress,item).favourite===true))
     .sort((a,b) => sort === 'rating' ? (progressFor(progress,b).rating ?? 0) - (progressFor(progress,a).rating ?? 0) || a.title.localeCompare(b.title)
       : sort === 'recent' ? progressFor(progress,b).updatedAt.localeCompare(progressFor(progress,a).updatedAt) || a.title.localeCompare(b.title)
       : a.title.localeCompare(b.title));
@@ -119,9 +124,8 @@ export default function App() {
   }
 
   if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{error || 'Opening journal…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login">Sign in with Hugging Face</a>}<p><a href="/">Return to synthetic demo</a></p></header></main>;
-  const completed = activeEntries.filter(a=>progressFor(progress,a).status==='completed').length;
-  const watching = activeEntries.filter(a=>progressFor(progress,a).status==='watching').length;
-  const watchedTotal = activeEntries.reduce((sum,a)=>sum+summariseProgress(a,progressFor(progress,a)).watchedKnown,0);
+  const metrics=libraryStats(snapshot);
+  const {completed,watching,watchedTotal}=metrics;
   return <main className="app" id="main">
     <header className="masthead">
       <div className="topline">
@@ -149,9 +153,21 @@ export default function App() {
         <div><strong>{completed}</strong><span>Completed</span></div>
         <div><strong>{watchedTotal}</strong><span>Episodes watched</span></div>
       </div>
+      <nav className="journal-navigation" aria-label="Journal views">
+        <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='all'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');}}>All anime</button>
+        <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='watching'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('watching');setCollectionFilter('');}}>Currently watching</button>
+        <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='planned'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('planned');setCollectionFilter('');}}>Plan to watch</button>
+        <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='completed'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('completed');setCollectionFilter('');}}>Completed</button>
+        <button aria-pressed={favouritesOnly&&!showArchived} onClick={()=>{setShowArchived(false);setFavouritesOnly(v=>!v);setStatusFilter('all');setCollectionFilter('');}}>Favourites ({metrics.favourites})</button>
+        <button aria-expanded={manageCollections} onClick={()=>setManageCollections(v=>!v)}>Manage collections</button>
+      </nav>
+      <details className="journal-statistics"><summary>Detailed viewing statistics</summary>
+        <dl>{[['Plan to watch',metrics.planned],['On hold',metrics.paused],['Dropped',metrics.dropped],['Rated franchises',metrics.rated],['Mean personal rating',metrics.averageRating===null?'Unrated':metrics.averageRating.toFixed(1)+'/10'],['Known runtime watched',metrics.knownMinutes+' min'],['Watched episodes with unknown runtime',metrics.unknownRuntime]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      </details>
+      {manageCollections&&<CollectionManager snapshot={snapshot} onApply={next=>{apply(next);if(collectionFilter&&!next.collections.some(c=>c.id===collectionFilter))setCollectionFilter('');}}/>}
       <div className="journal-toolbar">
-        <button className="primary-action" onClick={()=>{setShowArchived(false);setShowAdd(v=>!v);}} aria-expanded={showAdd}>+ Add anime</button>
-        <button aria-pressed={showArchived} onClick={()=>{const next=!showArchived;setShowArchived(next);const item=allEntries.find(a=>archivedIds.has(a.id)===next);setSelectedId(item?.id??'');setTagDraft(item?progressFor(progress,item).tags.join(', '):'');}}>{showArchived?'Back to library':'Archived ('+archivedIds.size+')'}</button>
+        <button className="primary-action" onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');setShowAdd(v=>!v);}} aria-expanded={showAdd}>+ Add anime</button>
+        <button aria-pressed={showArchived} onClick={()=>{const next=!showArchived;setShowArchived(next);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');const item=allEntries.find(a=>archivedIds.has(a.id)===next);setSelectedId(item?.id??'');setTagDraft(item?progressFor(progress,item).tags.join(', '):'');}}>{showArchived?'Back to library':'Archived ('+archivedIds.size+')'}</button>
         <button onClick={()=>setShowImport(v=>!v)} aria-expanded={showImport}>{persistentMode?'Import / restore':'Try sample import'}</button>
         {persistentMode && <><button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(e instanceof Error?e.message:'Export failed');}}}>Export backup</button>
           <button className="primary-action" disabled={!dirty} onClick={()=>void save()}>Save library</button>
@@ -172,7 +188,7 @@ export default function App() {
         <label>Episode total (optional)<input name="total" type="number" min="0" max="100000"/></label>
         <button className="primary-action" type="submit">Create anime</button>
       </form>}
-      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);setShowArchived(false);const first=next.entries.find(a=>!next.archivedAnimeIds?.includes(a.id));setSelectedId(first?.id??'');setTagDraft(next.progress.find(p=>p.animeId===first?.id)?.tags.join(', ')??'');setShowImport(false);}}/>}
+      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');const first=next.entries.find(a=>!next.archivedAnimeIds?.includes(a.id));setSelectedId(first?.id??'');setTagDraft(next.progress.find(p=>p.animeId===first?.id)?.tags.join(', ')??'');setShowImport(false);}}/>}
     <div className="workspace">
       <section className="catalogue" aria-labelledby="catalogue-heading">
         <div className="section-heading"><div><p className="eyebrow">THE SHELF</p><h2 id="catalogue-heading">Browse your catalogue</h2></div><span className="count">{matches.length} shown</span></div>
@@ -209,7 +225,7 @@ export default function App() {
                   <span className="series-title">{item.title}</span>
                   <span className="series-meta">{item.genres.join(' · ')}</span>
                   <span className="series-foot"><span className="status-chip">{state.status}</span>
-                    <span>{stats.watchedKnown} watched</span>{state.rating!==undefined&&<span className="gold-text">{state.rating}/10</span>}
+                    <span>{stats.watchedKnown} watched</span>{state.favourite&&<span className="gold-text" aria-label="Favourite">★</span>}{state.rating!==undefined&&<span className="gold-text">{state.rating}/10</span>}
                   </span>
                 </span>
                 <span className="card-chevron" aria-hidden="true">›</span>
@@ -231,6 +247,7 @@ export default function App() {
           <form className="compact-form" key={selected.id+'-rename'} onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);perform(()=>renameAnime(snapshot,selected.id,String(d.get('rename')??'')));}}>
             <label>Franchise title<input name="rename" defaultValue={selected.title} required maxLength={200}/></label><button type="submit">Rename</button>
           </form>
+          <button className="archive-action favourite-action" aria-pressed={current.favourite===true} onClick={()=>perform(()=>setFavourite(snapshot,selected.id,!current.favourite,now()))}>{current.favourite?'Remove from favourites':'Add to favourites'}</button>
           <MetadataTools key={selected.id} snapshot={snapshot} anime={selected} cloudMode={cloudMode} onApply={apply}/>
           <button className="archive-action" onClick={()=>{perform(()=>setArchived(snapshot,selected.id,!showArchived));const next=catalogue.find(a=>a.id!==selected.id);setSelectedId(next?.id??'');setTagDraft(next?progressFor(progress,next).tags.join(', '):'');}}>{showArchived?'Restore to library':'Move to archive'}</button>
           <div className="stats" aria-label="Viewing progress">
@@ -259,6 +276,7 @@ export default function App() {
                   <label>Season status<select aria-label={season.title+' status'} value={annotation.status} onChange={e=>perform(()=>updateSeasonAnnotation(snapshot,{...annotation,status:e.target.value as AnimeWatchStatus}))}>{statuses.map(s=><option key={s} value={s}>{labelStatus(s)}</option>)}</select></label>
                   <label>Season rating<select aria-label={season.title+' rating'} value={annotation.rating??''} onChange={e=>perform(()=>updateSeasonAnnotation(snapshot,{...annotation,rating:e.target.value?Number(e.target.value):undefined}))}><option value="">Unrated</option>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}/10</option>)}</select></label>
                 </div>
+                <SeasonEditor key={season.id} snapshot={snapshot} animeId={selected.id} season={season} onApply={apply}/>
                 {seasonEpisodes.length ? <ul className="episode-list">{seasonEpisodes.map(episode => {
                   const checked = current.watchedEpisodeIds.includes(episode.id);
                   return <li key={episode.id} className={checked ? 'watched' : ''}>
