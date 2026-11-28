@@ -18,3 +18,6 @@ Version 1 snapshot, strict runtime decoding, bounded JSON backup import/export, 
 ## Acceptance and follow-up
 
 Unit tests cover round trips, malformed and oversized data, duplicate IDs, cross-franchise references, cycles, unsafe URLs and stale writes. Browser transaction, spreadsheet preview, collection CRUD, film representation, D1 integration, tombstones, metadata provenance, authenticated API, actual backup restoration UI and end-to-end private access remain follow-up work. The public synthetic interface is unchanged. Existing v1 reader rejects unsupported versions rather than guessing a migration. Restore requires a validated preview and a current revision, not trusting imported revision as authority. Do not deploy or configure secrets without explicit owner approval.
+
+## Follow-up foundation commit
+Adds immutable catalogue commands, bounded CSV parsing and mapped import preview with explicit selection and duplicate rejection. Includes a proposed D1 SQL migration and a server-side revision-guarded snapshot adapter with mock tests. Neither D1 migration nor auth has been activated; XLSX parsing, UI and real D1 integration are pending. This snapshot design intentionally caps exports at 1.5 MB; larger libraries will need a reviewed partitioning migration rather than silent truncation.
