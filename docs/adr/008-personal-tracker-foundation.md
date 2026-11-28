@@ -27,3 +27,6 @@ The public demo remains explicitly fictional and in memory; localhost-only ?loca
 
 ## Private cloud implementation increment
 Adds same-origin Pages API, dedicated D1 auth migration, Hugging Face OAuth state/PKCE and owner-subject verification, hashed expiring/revocable sessions, strict origin checks on mutations and client cloud repository. Private mode starts empty and requires authenticated GET before showing data. See [private setup](../PRIVATE_SETUP.md). No actual OAuth registration, D1 database, configuration or live integration tests have occurred. Rate limiting and real staging verification remain required before activation.
+
+## Spreadsheet and database validation increment
+Native XLSX uses pinned read-excel-file 9.3.20 with an authentic Node 22 npm-generated lockfile (temporary dependency resolution run 46181338632, workflow removed from PR). Import files remain local to the device; bounded ZIP preflight and worksheet dimensions restrict inputs. User selects worksheet, maps columns and reviews rows. Actual SQLite migration tests validate constraints and atomic OAuth attempt consumption; these do not prove live Cloudflare D1 acceptance. Static security headers added, live verification remains pending.

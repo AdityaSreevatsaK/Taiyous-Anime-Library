@@ -132,3 +132,5 @@ button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:620px){.journal-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}.journal-form label,.compact-form label{flex-basis:100%}.journal-form button,.compact-form button{width:100%}.season-annotations label{flex-basis:100%}.status-section select{min-width:0}.hero-count{display:none}}
 
 .journal-link{display:inline-block;background:#e7be81;color:#162232;border-radius:8px;padding:12px 16px;font-weight:700;text-decoration:none}.masthead a:not(.journal-link){color:#f3d5a6}
+
+.sheet-picker{display:grid;gap:6px;max-width:320px;margin:12px 0;color:#cbd6e2;font-size:13px}

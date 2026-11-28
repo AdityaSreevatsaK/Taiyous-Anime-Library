@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { parseWorkbook, type WorkbookSheet } from '../domain/excelImport';
 import { parseCsv, previewCsv, applyCsvSelection, type CsvMapping, type CsvTable } from '../domain/csvImport';
 import { exportLibrary, importLibrary, MAX_IMPORT_BYTES, type LibrarySnapshot } from '../domain/library';
 const SAMPLE='Title,Season,Status,Rating,Episodes\nThe Lantern Voyage,Season 1,Planned,,12\nThe Silver Orchard,Season 1,Completed,8,24';
@@ -9,37 +10,55 @@ export function downloadBackup(s:LibrarySnapshot) {
 }
 export function ImportTools({snapshot,localMode,onApply}:{snapshot:LibrarySnapshot;localMode:boolean;onApply:(s:LibrarySnapshot)=>void}){
   const [table,setTable]=useState<CsvTable|null>(null);
+  const [sheets,setSheets]=useState<WorkbookSheet[]>([]);
+  const [sheetIndex,setSheetIndex]=useState(0);
+  const [reading,setReading]=useState(false);
+  const readVersion=useRef(0);
   const [mapping,setMapping]=useState<CsvMapping>({title:0});
   const [restore,setRestore]=useState<LibrarySnapshot|null>(null);
   const [error,setError]=useState('');
   const [confirmed,setConfirmed]=useState(false);
   const [backupDone,setBackupDone]=useState(false);
   const [excluded,setExcluded]=useState<number[]>([]);
-  function readCsv(text:string){
+  function chooseTable(t:CsvTable){
     try{
-      const t=parseCsv(text);
       const find=(...names:string[])=>{const i=t.headers.findIndex(h=>names.includes(h.toLowerCase()));return i<0?undefined:i;};
       setMapping({title:find('title','anime','name')??0,...Object.fromEntries(Object.entries({season:find('season'),status:find('status'),rating:find('rating','score'),total:find('episodes','episode total')}).filter(([,v])=>v!==undefined))});
       setTable(t);setRestore(null);setExcluded([]);setError('');
-    }catch(e){setError(e instanceof Error?e.message:'Invalid CSV');setTable(null);}
+    }catch(e){setError(e instanceof Error?e.message:'Invalid table');setTable(null);}
   }
-  async function read(file:File,kind:'csv'|'json'){
-    setError('');setTable(null);setRestore(null);setConfirmed(false);setBackupDone(false);
+  function sample(){
+    ++readVersion.current;setReading(false);setSheets([]);
+    try{chooseTable(parseCsv(SAMPLE));}catch(e){setError(String(e));}
+  }
+  async function read(file:File,kind:'csv'|'xlsx'|'json'){
+    const version=++readVersion.current;
+    setReading(true);setError('');setTable(null);setRestore(null);setSheets([]);setConfirmed(false);setBackupDone(false);
     try{
       if(file.size>MAX_IMPORT_BYTES)throw new Error('Import exceeds size limit');
-      const content=await file.text();
-      if(kind==='csv')readCsv(content);
-      else setRestore(importLibrary(content));
-    }catch(e){setError(e instanceof Error?e.message:'Unable to read file');}
+      if(kind==='xlsx'){
+        const workbook=await parseWorkbook(file);
+        if(version!==readVersion.current)return;
+        setSheets(workbook);setSheetIndex(0);chooseTable(workbook[0]!.table);
+      }else{
+        const content=await file.text();
+        if(version!==readVersion.current)return;
+        if(kind==='csv')chooseTable(parseCsv(content));
+        else setRestore(importLibrary(content));
+      }
+    }catch(e){if(version===readVersion.current)setError(e instanceof Error?e.message:'Unable to read file');}
+    finally{if(version===readVersion.current)setReading(false);}
   }
   const preview=table?previewCsv(table,Object.fromEntries(Object.entries(mapping).filter(([,v])=>v!==undefined)) as unknown as CsvMapping,snapshot):[];
   const valid=preview.filter(r=>!r.errors.length&&!r.duplicate&&!excluded.includes(r.row));
   return <section className="import-panel" aria-label="Import and restore">
     <h2>Import your list</h2>
-    <p>{localMode?'Import CSV exported from Excel. Map columns, review duplicates and select rows. Native XLSX support is pending.':'Try a fictional list. Real file import is disabled in the public demo.'}</p>
-    <button onClick={()=>readCsv(SAMPLE)}>Load sample CSV</button>
-    {localMode&&<div className="journal-form"><label>CSV file<input type="file" accept=".csv,text/csv" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f,'csv');}}/></label>
+    <p>{localMode?'Import Excel (.xlsx) or CSV. Choose a worksheet, map columns, review duplicates and select rows. Files are parsed on this device.':'Try a fictional list. Real file import is disabled in the public demo.'}</p>
+    <button onClick={sample}>Load sample CSV</button>
+    {localMode&&<div className="journal-form"><label>Excel or CSV file<input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f,f.name.toLowerCase().endsWith('.xlsx')?'xlsx':'csv');}}/></label>
       <label>Restore JSON backup<input type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f,'json');}}/></label></div>}
+    {reading&&<p role="status">Reading spreadsheet…</p>}
+    {sheets.length>0&&<label className="sheet-picker">Worksheet<select aria-label="Worksheet" value={sheetIndex} onChange={e=>{const index=Number(e.target.value);setSheetIndex(index);chooseTable(sheets[index]!.table);}}>{sheets.map((s,i)=><option key={i} value={i}>{s.name}</option>)}</select></label>}
     {error&&<p role="alert">{error}</p>}
     {table&&<>
       <div className="journal-form">{(['title','season','status','rating','total'] as const).map(k=><label key={k}>{k==='total'?'Episode total':k[0]!.toUpperCase()+k.slice(1)}

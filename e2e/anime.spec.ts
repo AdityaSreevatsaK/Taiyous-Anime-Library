@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { sampleWorkbook } from './fixtures/workbook';
 
 test('synthetic catalogue is functional without private metadata requests', async ({ page }) => {
   const remoteRequests: string[] = [];
@@ -110,4 +111,19 @@ test('private journal fails closed without configuration and offers login only a
   await page.reload();
   await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
   await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
+});
+
+test('native XLSX import selects the intended worksheet and saves an independent local catalogue',async({page})=>{
+  await page.goto('/?local=1');
+  await page.getByRole('button',{name:'Import / restore'}).click();
+  await page.getByLabel('Excel or CSV file').setInputFiles({name:'synthetic.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:sampleWorkbook()});
+  await expect(page.getByLabel('Worksheet',{exact:true})).toBeVisible();
+  await page.getByLabel('Worksheet',{exact:true}).selectOption({label:'Second'});
+  await expect(page.getByRole('checkbox',{name:/Second fictional anime/})).toBeChecked();
+  await page.getByRole('button',{name:'Import selected rows'}).click();
+  await expect(page.getByRole('button',{name:/Second fictional anime/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/First fictional anime/})).toHaveCount(0);
+  await expect(page.getByLabel('My rating')).toHaveValue('9');
+  await page.getByRole('button',{name:'Save library'}).click();
+  await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
 });
