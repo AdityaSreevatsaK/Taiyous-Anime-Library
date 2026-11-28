@@ -69,3 +69,32 @@ for (const width of [320, 375, 390, 768, 1280]) {
     expect(overflow).toBe(false);
   });
 }
+
+test('local journal creates franchises and persists an explicitly saved season rating', async ({page})=>{
+  await page.goto('/?local=1');
+  await expect(page.getByText('Local journal · not signed in')).toBeVisible();
+  await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
+  await page.getByLabel('Anime title',{exact:true}).fill('Local fictional example');
+  await page.getByLabel('First season',{exact:true}).fill('First arc');
+  await page.getByRole('button',{name:'Create anime',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Local fictional example'})).toBeVisible();
+  await page.getByLabel('First arc rating',{exact:true}).selectOption('8');
+  await page.getByRole('button',{name:'Save library',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Local fictional example'})).toBeVisible();
+  await expect(page.getByLabel('First arc rating',{exact:true})).toHaveValue('8');
+  await page.goto('/');
+  await expect(page.getByText('Synthetic demo')).toBeVisible();
+  await expect(page.getByRole('button',{name:/Local fictional example/})).toHaveCount(0);
+});
+test('sample CSV preview imports explicitly selected fictional rows only',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Try sample import'}).click();
+  await page.getByRole('button',{name:'Load sample CSV'}).click();
+  await expect(page.getByText('2 selected of 2 rows.',{exact:false})).toBeVisible();
+  await page.getByRole('checkbox',{name:/The Silver Orchard/}).uncheck();
+  await page.getByRole('button',{name:'Import selected rows'}).click();
+  await expect(page.getByRole('button',{name:/The Lantern Voyage/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/The Silver Orchard/})).toHaveCount(0);
+});

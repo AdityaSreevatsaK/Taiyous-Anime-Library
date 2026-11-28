@@ -21,3 +21,6 @@ Unit tests cover round trips, malformed and oversized data, duplicate IDs, cross
 
 ## Follow-up foundation commit
 Adds immutable catalogue commands, bounded CSV parsing and mapped import preview with explicit selection and duplicate rejection. Includes a proposed D1 SQL migration and a server-side revision-guarded snapshot adapter with mock tests. Neither D1 migration nor auth has been activated; XLSX parsing, UI and real D1 integration are pending. This snapshot design intentionally caps exports at 1.5 MB; larger libraries will need a reviewed partitioning migration rather than silent truncation.
+
+## Journal interface increment
+The public demo remains explicitly fictional and in memory; localhost-only ?local=1 opens an empty independent IndexedDB journal. Explicit saves use the repository revision guard and unsaved navigation warnings. The interface supports catalogue creation, renaming, season and episode additions, independent season annotations, collection creation/assignment, aggregate statistics, sorting, CSV preview and selected rows, and local JSON backup/restore. Native XLSX, deletion workflows, full film modelling, authenticated cloud transport and metadata artwork remain follow-ups. No real file input is exposed in the public demo. Browser tests verify local save/reload and demo separation.
