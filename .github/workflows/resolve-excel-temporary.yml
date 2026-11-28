@@ -1,0 +1,23 @@
+# Temporary dependency resolution job. Remove before merge.
+name: Resolve Excel parser lockfile
+on:
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --package-lock-only --ignore-scripts --save-exact read-excel-file@9.3.20
+      - run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const lock = JSON.stringify(JSON.parse(fs.readFileSync('package-lock.json','utf8')));
+          for(let i=0;i<lock.length;i+=2000) console.log('LOCK_CHUNK '+(i/2000)+' '+lock.slice(i,i+2000));
+          console.log('LOCK_LENGTH '+lock.length);
+          NODE
