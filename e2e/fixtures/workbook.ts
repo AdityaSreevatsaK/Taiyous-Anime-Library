@@ -1,4 +1,5 @@
 // Synthetic, minimal two-sheet XLSX fixture; no real viewing history.
+import { deflateRawSync } from 'node:zlib';
 function crc32(buffer:Buffer){
   let c=0xffffffff;
   for(const byte of buffer){c^=byte;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}
@@ -7,10 +8,10 @@ function crc32(buffer:Buffer){
 function zip(files:Record<string,string>){
   const data:Buffer[]=[],central:Buffer[]=[];let offset=0;
   for(const [name,content] of Object.entries(files)){
-    const n=Buffer.from(name),b=Buffer.from(content),crc=crc32(b),local=Buffer.alloc(30),dir=Buffer.alloc(46);
-    local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);local.writeUInt32LE(crc,14);local.writeUInt32LE(b.length,18);local.writeUInt32LE(b.length,22);local.writeUInt16LE(n.length,26);
-    dir.writeUInt32LE(0x02014b50,0);dir.writeUInt16LE(20,4);dir.writeUInt16LE(20,6);dir.writeUInt32LE(crc,16);dir.writeUInt32LE(b.length,20);dir.writeUInt32LE(b.length,24);dir.writeUInt16LE(n.length,28);dir.writeUInt32LE(offset,42);
-    data.push(local,n,b);central.push(dir,n);offset+=local.length+n.length+b.length;
+    const n=Buffer.from(name),b=Buffer.from(content),packed=deflateRawSync(b),crc=crc32(b),local=Buffer.alloc(30),dir=Buffer.alloc(46);
+    local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);local.writeUInt16LE(8,8);local.writeUInt32LE(crc,14);local.writeUInt32LE(packed.length,18);local.writeUInt32LE(b.length,22);local.writeUInt16LE(n.length,26);
+    dir.writeUInt32LE(0x02014b50,0);dir.writeUInt16LE(20,4);dir.writeUInt16LE(20,6);dir.writeUInt16LE(8,10);dir.writeUInt32LE(crc,16);dir.writeUInt32LE(packed.length,20);dir.writeUInt32LE(b.length,24);dir.writeUInt16LE(n.length,28);dir.writeUInt32LE(offset,42);
+    data.push(local,n,packed);central.push(dir,n);offset+=local.length+n.length+packed.length;
   }
   const dirs=Buffer.concat(central),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(Object.keys(files).length,8);end.writeUInt16LE(Object.keys(files).length,10);end.writeUInt32LE(dirs.length,12);end.writeUInt32LE(offset,16);
   return Buffer.concat([...data,dirs,end]);

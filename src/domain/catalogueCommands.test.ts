@@ -46,3 +46,19 @@ describe('CSV import preview',()=>{
     expect(applyCsvSelection(s,p,[2],ids(),now).entries).toHaveLength(1);
   });
 });
+
+it('groups explicitly named seasons with independent ratings, without overwriting a franchise',()=>{
+  const makeId=ids();
+  const start=addAnime(emptyLibrary(),{title:'Example',seasonTitle:'Original',rating:10},makeId,now);
+  const table=parseCsv('Title,Season,Rating,Status\nExample,Season 2,8,Completed\nExample,Season 3,7,Watching\nExample,Season 2,9,Completed\nNew anime,Part 1,9,Completed\nNew anime,Part 2,6,Watching');
+  const p=previewCsv(table,{title:0,season:1,rating:2,status:3},start);
+  expect(p.map(r=>r.duplicate)).toEqual([false,false,true,false,false]);
+  const result=applyCsvSelection(start,p,[2,3,5,6],makeId,now);
+  expect(result.entries).toHaveLength(2);
+  expect(result.entries[0]!.seasons).toHaveLength(3);
+  expect(result.entries[1]!.seasons).toHaveLength(2);
+  expect(result.progress[0]!.rating).toBe(10);
+  expect(result.progress[1]!.rating).toBeUndefined();
+  expect(result.seasonAnnotations.map(a=>a.rating)).toEqual([8,7,9,6]);
+  expect(result.progress.every(a=>!a.watchedEpisodeIds.length)).toBe(true);
+});

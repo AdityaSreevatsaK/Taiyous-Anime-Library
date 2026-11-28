@@ -4,7 +4,7 @@ import { episodesFor } from './domain/episodes';
 import { searchCatalogue } from './domain/search';
 import { emptyProgress, markEpisode, setWatchStatus, summariseProgress, updateAnnotations } from './domain/progress';
 import type { AnimeEntry, AnimeProgress, AnimeWatchStatus, AnimeFormat, AnimeEpisodeKind } from './domain/types';
-import { decodeLibrary, emptyLibrary, exportLibrary, type LibrarySnapshot } from './domain/library';
+import { decodeLibrary, emptyLibrary, type LibrarySnapshot } from './domain/library';
 import { IndexedDbLibraryRepository } from './domain/libraryRepository';
 import { CloudLibraryRepository, SignInRequired, signOut } from './domain/cloudLibraryRepository';
 import { addAnime, addSeason, addEpisode, renameAnime, updateSeasonAnnotation, setArchived } from './domain/catalogueCommands';
@@ -287,7 +287,7 @@ export default function App() {
             <h3>Personal notes</h3>
             <div className="notes-grid">
               <label>My rating
-                <select value={current.rating ?? ''} onChange={event => changeProgress(selected.id, state => updateAnnotations(state, { rating: event.target.value ? Number(event.target.value) : null }, new Date().toISOString()))}>
+                <select aria-label="My rating" value={current.rating ?? ''} onChange={event => changeProgress(selected.id, state => updateAnnotations(state, { rating: event.target.value ? Number(event.target.value) : null }, new Date().toISOString()))}>
                   <option value="">Unrated</option>
                   {Array.from({ length: 10 }, (_, index) => index + 1).map(rating => <option key={rating} value={rating}>{rating}/10</option>)}
                 </select>

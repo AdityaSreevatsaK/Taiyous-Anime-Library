@@ -65,8 +65,8 @@ export function ImportTools({snapshot,localMode,onApply}:{snapshot:LibrarySnapsh
         <select aria-label={'Map '+k} value={mapping[k]??''} onChange={e=>{const value=e.target.value;setMapping(old=>({...old,[k]:value===''?undefined:Number(value)}));setExcluded([]);}}>
           {k!=='title'&&<option value="">Ignore</option>}{table.headers.map((h,i)=><option key={i} value={i}>{h||'Column '+(i+1)}</option>)}
         </select></label>)}</div>
-      <p>{valid.length} selected of {preview.length} rows. Duplicate titles require manual reconciliation.</p>
-      <ul className="import-rows">{preview.map(r=><li key={r.row}><label><input type="checkbox" disabled={r.duplicate||!!r.errors.length} checked={!r.duplicate&&!r.errors.length&&!excluded.includes(r.row)} onChange={e=>setExcluded(prev=>e.target.checked?prev.filter(n=>n!==r.row):[...prev,r.row])}/><span>{r.title||'Untitled'} · {r.errors.join('; ')||(r.duplicate?'Duplicate':'Ready')}</span></label></li>)}</ul>
+      <p>{valid.length} selected of {preview.length} rows. Explicit distinct seasons can be grouped. Ratings and status belong to the named season; unqualified rows belong to the franchise. Ambiguous or duplicate rows need review.</p>
+      <ul className="import-rows">{preview.map(r=><li key={r.row}><label><input type="checkbox" disabled={r.duplicate||!!r.errors.length} checked={!r.duplicate&&!r.errors.length&&!excluded.includes(r.row)} onChange={e=>setExcluded(prev=>e.target.checked?prev.filter(n=>n!==r.row):[...prev,r.row])}/><span>{r.title||'Untitled'} · {r.errors.join('; ')||(r.duplicate?'Duplicate or ambiguous':r.action??'Ready')}</span></label></li>)}</ul>
       <button className="primary-action" disabled={!valid.length} onClick={()=>{try{onApply(applyCsvSelection(snapshot,preview,valid.map(r=>r.row),()=>crypto.randomUUID(),new Date().toISOString()));}catch(e){setError(e instanceof Error?e.message:'Import failed');}}}>Import selected rows</button>
     </>}
     {restore&&<div><p>Validated backup: {restore.entries.length} franchises, {restore.progress.length} progress records. Restoring replaces the current draft only; save separately to persist.</p>

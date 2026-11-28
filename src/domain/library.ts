@@ -66,7 +66,7 @@ function episode(v: unknown, p: string): AnimeEpisode {
 }
 function season(v: unknown,p: string): AnimeSeason {
   const o = obj(v,p,['id','title','regularEpisodeTotal','episodes','format']);
-  if(o.format!==undefined&&!['tv','film','special','ova','ona','other'].includes(String(o.format)))return fail(p,'invalid season format');
+  if(o.format!==undefined&&(typeof o.format!=='string'||!['tv','film','special','ova','ona','other'].includes(o.format)))return fail(p,'invalid season format');
   return { id:id(o.id,p), title:str(o.title,p), format:o.format as AnimeSeason['format'], regularEpisodeTotal:o.regularEpisodeTotal===null?null:int(o.regularEpisodeTotal,p), episodes:arr(o.episodes,p,episode) };
 }
 function entry(v: unknown,p: string): AnimeEntry {

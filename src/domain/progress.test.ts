@@ -46,6 +46,11 @@ describe('immutable episode progress', () => {
     const all = { ...emptyProgress(complete.id), watchedEpisodeIds: ['episode:clockwork-1', 'episode:clockwork-2'] };
     expect(summariseProgress(complete, all).allKnownRegularWatched).toBe(true);
   });
+  it('counts re-releases independently of specials',()=>{
+    const s={...emptyProgress(anime.id),watchedEpisodeIds:['episode:azure-s2e1-remaster','episode:azure-ova','episode:azure-s2e1']};
+    const summary=summariseProgress(anime,s);
+    expect(summary.watchedSpecials).toBe(1);expect(summary.watchedRereleases).toBe(1);expect(summary.watchedRegular).toBe(1);
+  });
   it('validates rating, deduplicates tags and keeps annotations separate', () => {
     const progress = updateAnnotations(emptyProgress(anime.id), { rating: 10, tags: ['Loved', 'Loved', '  Rewatch  '], comment: 'Safe <b>text</b>' }, now);
     expect(progress.tags).toEqual(['Loved', 'Rewatch']);
