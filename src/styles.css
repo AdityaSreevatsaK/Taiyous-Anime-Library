@@ -134,3 +134,15 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .journal-link{display:inline-block;background:#e7be81;color:#162232;border-radius:8px;padding:12px 16px;font-weight:700;text-decoration:none}.masthead a:not(.journal-link){color:#f3d5a6}
 
 .sheet-picker{display:grid;gap:6px;max-width:320px;margin:12px 0;color:#cbd6e2;font-size:13px}
+
+.metadata-panel{border:1px solid #43566b;border-radius:10px;padding:12px;margin:12px 0;min-width:0}
+.metadata-panel summary{cursor:pointer;font-weight:700;color:#e7be81;min-height:28px}
+.metadata-panel p{color:#bfcbd7;font-size:12px;line-height:1.6}
+.metadata-panel a{color:#e7be81;overflow-wrap:anywhere}
+.metadata-fields label:has(textarea){flex-basis:100%}
+.metadata-results{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.metadata-results li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px solid #43566b;border-radius:8px}
+.metadata-results li span{flex:1;color:#bfcbd7;font-size:12px}
+.metadata-results button,.archive-action{min-height:44px;border:1px solid #69798d;border-radius:8px;background:#213248;color:#f4efe7;padding:9px 14px}
+.format-chip{font-size:10px;color:#e7be81;font-weight:400}
+.compact-form select,.journal-form select,.metadata-fields textarea{width:100%;min-width:0}

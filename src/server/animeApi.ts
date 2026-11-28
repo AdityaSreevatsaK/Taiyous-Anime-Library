@@ -1,6 +1,7 @@
 import { exportLibrary, importLibrary, MAX_IMPORT_BYTES } from '../domain/library';
 import { RevisionConflict } from '../domain/libraryRepository';
 import { D1LibraryRepository, type D1Binding } from './d1LibraryRepository';
+import { normaliseTvmazeResults } from '../domain/metadata';
 
 export interface AnimeEnv {
   ANIME_DB?:D1Binding;
@@ -94,6 +95,20 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
       const token=readCookie(request,SESSION);
       if(token){const result=await db.prepare('DELETE FROM anime_sessions WHERE token_hash = ?').bind(await hash(token)).run();if(!result.success)throw new Error('Session revocation failed');}
       return new Response(null,{status:204,headers:{...headers,'Set-Cookie':cookie(SESSION,'',0)}});
+    }
+    if(path==='/api/metadata/search'&&method==='POST'){
+      const owner=await sessionOwner(request,env,now);
+      if(!owner)return json(401,{error:'Sign-in required'});
+      let query:unknown;
+      try{query=(JSON.parse(await consumeBody(request)) as {query?:unknown}).query;}catch{return json(400,{error:'Invalid query'});}
+      if(typeof query!=='string'||!query.trim()||query.length>200)return json(400,{error:'Invalid query'});
+      const target=new URL('https://api.tvmaze.com/search/shows');target.searchParams.set('q',query.trim());
+      const response=await providerFetch(target,{redirect:'error',signal:AbortSignal.timeout(10000),headers:{Accept:'application/json','User-Agent':'Taiyous-Anime-Library/1.0'}});
+      if(response.status===429)return json(429,{error:'Metadata provider rate limit; retry later'});
+      if(!response.ok)return json(503,{error:'Metadata unavailable'});
+      const raw=await response.text();
+      if(raw.length>500000)return json(503,{error:'Metadata response too large'});
+      return json(200,{results:normaliseTvmazeResults(JSON.parse(raw))});
     }
     if(path==='/api/library'&&(method==='GET'||method==='PUT')){
       const owner=await sessionOwner(request,env,now);

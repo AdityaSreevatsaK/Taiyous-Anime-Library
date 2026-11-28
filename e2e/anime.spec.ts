@@ -127,3 +127,16 @@ test('native XLSX import selects the intended worksheet and saves an independent
   await page.getByRole('button',{name:'Save library'}).click();
   await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
 });
+
+test('archive and restore preserve an existing fictional franchise and rating',async({page})=>{
+  await page.goto('/');
+  await page.getByLabel('My rating',{exact:true}).selectOption('10');
+  await page.getByRole('button',{name:'Move to archive',exact:true}).click();
+  await expect(page.getByRole('button',{name:/The Azure Archive/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Archived (1)',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'The Azure Archive'})).toBeVisible();
+  await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
+  await page.getByRole('button',{name:'Restore to library',exact:true}).click();
+  await page.getByRole('button',{name:'Back to library',exact:true}).click();
+  await expect(page.getByRole('button',{name:/The Azure Archive/})).toBeVisible();
+});

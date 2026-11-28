@@ -14,6 +14,7 @@ export interface LibrarySnapshot {
   progress: AnimeProgress[];
   seasonAnnotations: SeasonAnnotation[];
   collections: AnimeCollection[];
+  archivedAnimeIds?: string[];
 }
 export const emptyLibrary = (): LibrarySnapshot => ({
   schemaVersion: 1, mediaKind: 'anime', revision: 0,
@@ -64,11 +65,12 @@ function episode(v: unknown, p: string): AnimeEpisode {
     releasedOn: opt(o.releasedOn,x=>str(x,p,40)), runtimeMinutes: opt(o.runtimeMinutes,x=>int(x,p,1,1440)) };
 }
 function season(v: unknown,p: string): AnimeSeason {
-  const o = obj(v,p,['id','title','regularEpisodeTotal','episodes']);
-  return { id:id(o.id,p), title:str(o.title,p), regularEpisodeTotal:o.regularEpisodeTotal===null?null:int(o.regularEpisodeTotal,p), episodes:arr(o.episodes,p,episode) };
+  const o = obj(v,p,['id','title','regularEpisodeTotal','episodes','format']);
+  if(o.format!==undefined&&!['tv','film','special','ova','ona','other'].includes(String(o.format)))return fail(p,'invalid season format');
+  return { id:id(o.id,p), title:str(o.title,p), format:o.format as AnimeSeason['format'], regularEpisodeTotal:o.regularEpisodeTotal===null?null:int(o.regularEpisodeTotal,p), episodes:arr(o.episodes,p,episode) };
 }
 function entry(v: unknown,p: string): AnimeEntry {
-  const o = obj(v,p,['kind','id','title','aliases','genres','synopsis','releaseYear','artwork','seasons']);
+  const o = obj(v,p,['kind','id','title','aliases','genres','synopsis','releaseYear','artwork','seasons','metadataSources']);
   if(o.kind!=='anime') return fail(p,'invalid media kind');
   const artwork=opt(o.artwork,x=>{
     const a=obj(x,p,['url','source','licence','attribution']);
@@ -78,7 +80,13 @@ function entry(v: unknown,p: string): AnimeEntry {
     if(parsed.protocol!=='https:' || parsed.username || parsed.password) return fail(p,'unsafe artwork URL');
     return {url,source:str(a.source,p),licence:str(a.licence,p),attribution:str(a.attribution,p)};
   });
-  return {kind:'anime',id:id(o.id,p),title:str(o.title,p),aliases:strings(o.aliases,p),genres:strings(o.genres,p),
+  const metadataSources=opt(o.metadataSources,x=>arr(x,p,(v,q)=>{
+    const s=obj(v,q,['provider','externalId','retrievedAt']);
+    if(s.provider!=='tvmaze')return fail(q,'unsupported metadata source');
+    return {provider:'tvmaze' as const,externalId:int(s.externalId,q,1),retrievedAt:str(s.retrievedAt,q,40)};
+  },100));
+  if(metadataSources)unique(metadataSources.map(s=>s.externalId),p);
+  return {kind:'anime',id:id(o.id,p),title:str(o.title,p),aliases:strings(o.aliases,p),genres:strings(o.genres,p),metadataSources,
     synopsis:str(o.synopsis,p,20000,true),releaseYear:opt(o.releaseYear,x=>int(x,p,1800,2200)),artwork,seasons:arr(o.seasons,p,season)};
 }
 function progress(v: unknown,p: string): AnimeProgress {
@@ -109,12 +117,13 @@ function acyclic(parents: Map<string,string|undefined>, p: string) {
   }
 }
 export function decodeLibrary(value: unknown): LibrarySnapshot {
-  const o=obj(value,'library',['schemaVersion','mediaKind','revision','entries','progress','seasonAnnotations','collections']);
+  const o=obj(value,'library',['schemaVersion','mediaKind','revision','entries','progress','seasonAnnotations','collections','archivedAnimeIds']);
   if(o.schemaVersion!==1 || o.mediaKind!=='anime') return fail('library','unsupported schema or media kind');
   const snapshot:LibrarySnapshot={schemaVersion:1,mediaKind:'anime',revision:int(o.revision,'revision'),
     entries:arr(o.entries,'entries',entry),progress:arr(o.progress,'progress',progress),
-    seasonAnnotations:arr(o.seasonAnnotations,'seasonAnnotations',annotation),collections:arr(o.collections,'collections',collection)};
+    seasonAnnotations:arr(o.seasonAnnotations,'seasonAnnotations',annotation),collections:arr(o.collections,'collections',collection),archivedAnimeIds:opt(o.archivedAnimeIds,x=>ids(x,'archivedAnimeIds'))};
   const animeIds=new Set(unique(snapshot.entries.map(x=>x.id),'entries'));
+  for(const archived of snapshot.archivedAnimeIds??[])if(!animeIds.has(archived))fail('archivedAnimeIds','missing franchise');
   const seasonOwners=new Map<string,string>();
   const episodeOwners=new Map<string,string>();
   for(const anime of snapshot.entries) {

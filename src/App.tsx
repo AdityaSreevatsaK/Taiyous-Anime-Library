@@ -3,12 +3,13 @@ import { entries, initialProgress, collections } from './data/catalogue';
 import { episodesFor } from './domain/episodes';
 import { searchCatalogue } from './domain/search';
 import { emptyProgress, markEpisode, setWatchStatus, summariseProgress, updateAnnotations } from './domain/progress';
-import type { AnimeEntry, AnimeProgress, AnimeWatchStatus } from './domain/types';
+import type { AnimeEntry, AnimeProgress, AnimeWatchStatus, AnimeFormat, AnimeEpisodeKind } from './domain/types';
 import { decodeLibrary, emptyLibrary, exportLibrary, type LibrarySnapshot } from './domain/library';
 import { IndexedDbLibraryRepository } from './domain/libraryRepository';
 import { CloudLibraryRepository, SignInRequired, signOut } from './domain/cloudLibraryRepository';
-import { addAnime, addSeason, addEpisode, renameAnime, updateSeasonAnnotation } from './domain/catalogueCommands';
+import { addAnime, addSeason, addEpisode, renameAnime, updateSeasonAnnotation, setArchived } from './domain/catalogueCommands';
 import { ImportTools, downloadBackup } from './components/ImportTools';
+import { MetadataTools } from './components/MetadataTools';
 import './styles.css';
 
 const statuses: AnimeWatchStatus[] = ['planned', 'watching', 'paused', 'completed', 'dropped'];
@@ -21,6 +22,7 @@ const newId = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const demoSnapshot = (): LibrarySnapshot => ({...emptyLibrary(), entries: structuredClone(entries), progress: structuredClone(initialProgress), collections: structuredClone(collections)});
 const labelStatus = (s: AnimeWatchStatus) => s[0]!.toUpperCase() + s.slice(1);
+const formats:AnimeFormat[]=['tv','film','special','ova','ona','other'];
 
 function progressFor(state: Record<string, AnimeProgress>, entry: AnimeEntry): AnimeProgress {
   return Object.hasOwn(state,entry.id) ? state[entry.id]! : emptyProgress(entry.id);
@@ -41,10 +43,14 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [sort, setSort] = useState('title');
   const [collectionFilter, setCollectionFilter] = useState('');
+  const [showArchived,setShowArchived]=useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const lock = useRef(false);
-  const {entries: catalogue, collections: groups} = snapshot;
+  const {entries: allEntries, collections: groups} = snapshot;
+  const archivedIds=new Set(snapshot.archivedAnimeIds??[]);
+  const activeEntries=allEntries.filter(a=>!archivedIds.has(a.id));
+  const catalogue=showArchived?allEntries.filter(a=>archivedIds.has(a.id)):activeEntries;
   const progress = Object.fromEntries(snapshot.progress.map(item => [item.animeId, item]));
   const genres = [...new Set(catalogue.flatMap(entry => entry.genres))].sort();
   useEffect(() => {
@@ -52,8 +58,8 @@ export default function App() {
     let active = true;
     repository.load().then(s => {
       if (!active) return;
-      setSnapshot(s); setSelectedId(s.entries[0]?.id ?? '');
-      setTagDraft(s.progress.find(p => p.animeId === s.entries[0]?.id)?.tags.join(', ') ?? '');
+      setSnapshot(s);const first=s.entries.find(a=>!s.archivedAnimeIds?.includes(a.id));setSelectedId(first?.id??'');
+      setTagDraft(s.progress.find(p => p.animeId === first?.id)?.tags.join(', ') ?? '');
       setLoaded(true);
     }).catch(e => { if (active) { setNeedsLogin(e instanceof SignInRequired); setError(e instanceof Error ? e.message : 'Library could not be loaded. Existing data has not been overwritten.'); } });
     return () => { active = false; };
@@ -113,9 +119,9 @@ export default function App() {
   }
 
   if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{error || 'Opening journal…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login">Sign in with Hugging Face</a>}<p><a href="/">Return to synthetic demo</a></p></header></main>;
-  const completed = catalogue.filter(a=>progressFor(progress,a).status==='completed').length;
-  const watching = catalogue.filter(a=>progressFor(progress,a).status==='watching').length;
-  const watchedTotal = catalogue.reduce((sum,a)=>sum+summariseProgress(a,progressFor(progress,a)).watchedKnown,0);
+  const completed = activeEntries.filter(a=>progressFor(progress,a).status==='completed').length;
+  const watching = activeEntries.filter(a=>progressFor(progress,a).status==='watching').length;
+  const watchedTotal = activeEntries.reduce((sum,a)=>sum+summariseProgress(a,progressFor(progress,a)).watchedKnown,0);
   return <main className="app" id="main">
     <header className="masthead">
       <div className="topline">
@@ -138,13 +144,14 @@ export default function App() {
 
     <fieldset className="journal-workspace" disabled={busy}>
       <div className="journal-dashboard" aria-label="Library statistics">
-        <div><strong>{catalogue.length}</strong><span>Franchises</span></div>
+        <div><strong>{activeEntries.length}</strong><span>Franchises</span></div>
         <div><strong>{watching}</strong><span>Watching</span></div>
         <div><strong>{completed}</strong><span>Completed</span></div>
         <div><strong>{watchedTotal}</strong><span>Episodes watched</span></div>
       </div>
       <div className="journal-toolbar">
-        <button className="primary-action" onClick={()=>setShowAdd(v=>!v)} aria-expanded={showAdd}>+ Add anime</button>
+        <button className="primary-action" onClick={()=>{setShowArchived(false);setShowAdd(v=>!v);}} aria-expanded={showAdd}>+ Add anime</button>
+        <button aria-pressed={showArchived} onClick={()=>{const next=!showArchived;setShowArchived(next);const item=allEntries.find(a=>archivedIds.has(a.id)===next);setSelectedId(item?.id??'');setTagDraft(item?progressFor(progress,item).tags.join(', '):'');}}>{showArchived?'Back to library':'Archived ('+archivedIds.size+')'}</button>
         <button onClick={()=>setShowImport(v=>!v)} aria-expanded={showImport}>{persistentMode?'Import / restore':'Try sample import'}</button>
         {persistentMode && <><button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(e instanceof Error?e.message:'Export failed');}}}>Export backup</button>
           <button className="primary-action" disabled={!dirty} onClick={()=>void save()}>Save library</button>
@@ -155,16 +162,17 @@ export default function App() {
         e.preventDefault(); const data=new FormData(e.currentTarget);
         try {
           const total=String(data.get('total')??'');
-          const next=addAnime(snapshot,{title:String(data.get('title')??''),seasonTitle:String(data.get('season')??''),total:total?Number(total):null},newId,now());
+          const next=addAnime(snapshot,{title:String(data.get('title')??''),seasonTitle:String(data.get('season')??''),format:String(data.get('format')) as AnimeFormat,total:total?Number(total):null},newId,now());
           apply(next); const item=next.entries.at(-1)!; setSelectedId(item.id);setTagDraft('');setShowAdd(false);
         }catch(err){setError(err instanceof Error?err.message:'Unable to add anime');}
       }}>
         <label>Anime title<input name="title" required maxLength={200}/></label>
         <label>First season<input name="season" placeholder="Season 1" maxLength={200}/></label>
+        <label>Format<select name="format">{formats.map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select></label>
         <label>Episode total (optional)<input name="total" type="number" min="0" max="100000"/></label>
         <button className="primary-action" type="submit">Create anime</button>
       </form>}
-      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);setSelectedId(next.entries[0]?.id??'');setTagDraft(next.progress.find(p=>p.animeId===next.entries[0]?.id)?.tags.join(', ')??'');setShowImport(false);}}/>}
+      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);setShowArchived(false);const first=next.entries.find(a=>!next.archivedAnimeIds?.includes(a.id));setSelectedId(first?.id??'');setTagDraft(next.progress.find(p=>p.animeId===first?.id)?.tags.join(', ')??'');setShowImport(false);}}/>}
     <div className="workspace">
       <section className="catalogue" aria-labelledby="catalogue-heading">
         <div className="section-heading"><div><p className="eyebrow">THE SHELF</p><h2 id="catalogue-heading">Browse your catalogue</h2></div><span className="count">{matches.length} shown</span></div>
@@ -223,6 +231,8 @@ export default function App() {
           <form className="compact-form" key={selected.id+'-rename'} onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);perform(()=>renameAnime(snapshot,selected.id,String(d.get('rename')??'')));}}>
             <label>Franchise title<input name="rename" defaultValue={selected.title} required maxLength={200}/></label><button type="submit">Rename</button>
           </form>
+          <MetadataTools key={selected.id} snapshot={snapshot} anime={selected} cloudMode={cloudMode} onApply={apply}/>
+          <button className="archive-action" onClick={()=>{perform(()=>setArchived(snapshot,selected.id,!showArchived));const next=catalogue.find(a=>a.id!==selected.id);setSelectedId(next?.id??'');setTagDraft(next?progressFor(progress,next).tags.join(', '):'');}}>{showArchived?'Restore to library':'Move to archive'}</button>
           <div className="stats" aria-label="Viewing progress">
             <div><strong>{summary.watchedKnown}</strong><span>episodes watched</span></div>
             <div><strong>{summary.listedEpisodes}</strong><span>listed episodes</span></div>
@@ -244,7 +254,7 @@ export default function App() {
               const watched = seasonEpisodes.filter(ep => current.watchedEpisodeIds.includes(ep.id)).length;
               const annotation = snapshot.seasonAnnotations.find(a=>a.seasonId===season.id) ?? {animeId:selected.id,seasonId:season.id,status:'planned' as AnimeWatchStatus};
               return <details key={season.id} open={index === 0 ? true : undefined}>
-                <summary><span>{season.title}</span><span className="season-count">{watched}/{seasonEpisodes.length} listed <span aria-hidden="true">⌄</span></span></summary>
+                <summary><span>{season.title}{season.format&&<small className="format-chip"> {season.format.toUpperCase()}</small>}</span><span className="season-count">{watched}/{seasonEpisodes.length} listed <span aria-hidden="true">⌄</span></span></summary>
                 <div className="season-annotations">
                   <label>Season status<select aria-label={season.title+' status'} value={annotation.status} onChange={e=>perform(()=>updateSeasonAnnotation(snapshot,{...annotation,status:e.target.value as AnimeWatchStatus}))}>{statuses.map(s=><option key={s} value={s}>{labelStatus(s)}</option>)}</select></label>
                   <label>Season rating<select aria-label={season.title+' rating'} value={annotation.rating??''} onChange={e=>perform(()=>updateSeasonAnnotation(snapshot,{...annotation,rating:e.target.value?Number(e.target.value):undefined}))}><option value="">Unrated</option>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}/10</option>)}</select></label>
@@ -263,15 +273,15 @@ export default function App() {
                     </label>
                   </li>;
                 })}</ul> : <p className="season-empty">Episodes have not yet been listed. The total may be unknown.</p>}
-                <form className="compact-form season-form" onSubmit={e=>{e.preventDefault();const form=e.currentTarget,d=new FormData(form);const number=String(d.get('number')??'');perform(()=>addEpisode(snapshot,selected.id,season.id,String(d.get('episode')??''),number?Number(number):undefined,newId));form.reset();}}>
-                  <label>Episode title<input name="episode" required maxLength={200}/></label><label>Number<input name="number" type="number" min="0"/></label><button type="submit">Add episode</button>
+                <form className="compact-form season-form" onSubmit={e=>{e.preventDefault();const form=e.currentTarget,d=new FormData(form);const number=String(d.get('number')??'');perform(()=>addEpisode(snapshot,selected.id,season.id,String(d.get('episode')??''),number?Number(number):undefined,newId,String(d.get('kind')) as AnimeEpisodeKind));form.reset();}}>
+                  <label>Episode title<input name="episode" required maxLength={200}/></label><label>Number<input name="number" type="number" min="0"/></label><label>Kind<select name="kind"><option value="regular">Episode</option><option value="special">Special</option><option value="ova">OVA</option></select></label><button type="submit">Add episode</button>
                 </form>
                 {season.regularEpisodeTotal === null ? <p className="season-note">Regular episode total not yet confirmed.</p> : null}
               </details>;
             })}
           </div>
-          <form className="compact-form" key={selected.id+'-season'} onSubmit={e=>{e.preventDefault();const form=e.currentTarget,d=new FormData(form),total=String(d.get('total')??'');perform(()=>addSeason(snapshot,selected.id,String(d.get('season')??''),total?Number(total):null,newId));form.reset();}}>
-            <label>New season<input name="season" required maxLength={200}/></label><label>Episode total<input name="total" type="number" min="0" max="100000"/></label><button type="submit">Add season</button>
+          <form className="compact-form" key={selected.id+'-season'} onSubmit={e=>{e.preventDefault();const form=e.currentTarget,d=new FormData(form),total=String(d.get('total')??'');perform(()=>addSeason(snapshot,selected.id,String(d.get('season')??''),total?Number(total):null,newId,String(d.get('format')) as AnimeFormat));form.reset();}}>
+            <label>New season<input name="season" required maxLength={200}/></label><label>Format<select name="format">{formats.map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select></label><label>Episode total<input name="total" type="number" min="0" max="100000"/></label><button type="submit">Add season</button>
           </form>
           <div className="notes-section">
             <h3>Personal notes</h3>

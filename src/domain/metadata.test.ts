@@ -1,0 +1,30 @@
+import { describe,expect,it } from 'vitest';
+import { emptyLibrary,exportLibrary,importLibrary } from './library';
+import { addAnime,setArchived,addSeason,addEpisode,editMetadata } from './catalogueCommands';
+import { applyMetadata,normaliseTvmazeResults } from './metadata';
+describe('optional metadata and reversible archive',()=>{
+  it('normalises only supported animation records and fills blank fields without overriding owner values',()=>{
+    const matches=normaliseTvmazeResults([{show:{id:42,name:'Example',type:'Animation',premiered:'2024-04-01',genres:['Adventure'],language:'Japanese'}},{show:{id:43,name:'Other',type:'Scripted'}}]);
+    expect(matches).toHaveLength(1);
+    let n=0;const id=()=>String(++n);
+    let s=addAnime(emptyLibrary(),{title:'Owner title',rating:10},id,'2026-01-01');
+    const a=s.entries[0]!;
+    s=editMetadata(s,a.id,{genres:['Manual'],aliases:[],synopsis:'Private note',releaseYear:2020});
+    s=applyMetadata(s,a.id,matches[0]!,'2026-01-02');
+    expect(s.entries[0]!.title).toBe('Owner title');
+    expect(s.entries[0]!.genres).toEqual(['Manual']);
+    expect(s.entries[0]!.releaseYear).toBe(2020);
+    expect(s.entries[0]!.metadataSources?.[0]?.externalId).toBe(42);
+    expect(s.progress[0]!.rating).toBe(10);
+    s=addSeason(s,a.id,'Film',null,id,'film');
+    const film=s.entries[0]!.seasons[1]!;
+    expect(film.regularEpisodeTotal).toBe(1);
+    s=addEpisode(s,a.id,film.id,'Special',undefined,id,'special');
+    expect(s.entries[0]!.seasons[1]!.episodes[0]!.kind).toBe('special');
+    s=setArchived(s,a.id,true);
+    s=importLibrary(exportLibrary(s));
+    expect(s.archivedAnimeIds).toEqual([a.id]);
+    expect(s.progress[0]!.rating).toBe(10);
+    expect(setArchived(s,a.id,false).archivedAnimeIds).toEqual([]);
+  });
+});
