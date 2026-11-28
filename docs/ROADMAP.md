@@ -40,3 +40,6 @@ Only the **fictional public Cloudflare Pages UI** has been approved and deployed
 Implemented in branch: versioned bounded snapshots, local and D1 adapters, validated XLSX/CSV import, confirmed multi-season grouping, independent annotations, archive/restore, local and private journal interfaces, OAuth owner-only API, SQLite migration checks and TVmaze metadata lookup with explicit attribution.
 
 Pending live staging: OAuth registration, D1 bindings and actual migration, verified owner identity, rate limiting, real two-device sync, backup/recovery, provider integration smoke tests and deployment approval. Pending product refinements: comprehensive anime-specific metadata coverage, licensed cover artwork, lawful optional links, collection rename/delete, favourites navigation and final visual acceptance.
+
+## Independent refinements before infrastructure setup
+Favourites, quick journal views, nested collection creation/rename/reparent/delete, editable season/episode metadata, bounded generation of missing numbered placeholders, watch/runtime statistics, explicit conflict recovery, application rate limits and provider-response size limits. Collection deletion preserves anime, favourites and watch history. Permanent anime deletion, external artwork, rewatch sessions, automatic provider-wide matching and live edge security remain outside this increment.

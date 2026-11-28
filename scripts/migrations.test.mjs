@@ -32,10 +32,10 @@ test('rate limits are atomic and reset on expiry',()=>{
     const statement=source.match(/const SQL = `([\s\S]*?)`;/)?.[1];
     assert.ok(statement);
     const consume=db.prepare(statement);
-    assert.equal(consume.run('key',160,100,2).changes,1);
-    assert.equal(consume.run('key',160,100,2).changes,1);
-    assert.equal(consume.run('key',160,100,2).changes,0);
-    assert.equal(consume.run('key',220,160,2).changes,1);
+    assert.equal(consume.run({'?1':'key','?2':160,'?3':100,'?4':2}).changes,1);
+    assert.equal(consume.run({'?1':'key','?2':160,'?3':100,'?4':2}).changes,1);
+    assert.equal(consume.run({'?1':'key','?2':160,'?3':100,'?4':2}).changes,0);
+    assert.equal(consume.run({'?1':'key','?2':220,'?3':160,'?4':2}).changes,1);
     assert.equal(db.prepare('SELECT count FROM anime_rate_limits').get().count,1);
   }finally{db.close();}
 });

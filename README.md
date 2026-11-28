@@ -6,10 +6,11 @@ A standalone React + TypeScript personal anime journal, with franchise-based sea
 
 - Add and rename anime, group seasons and films, explicitly track episodes, specials, OVAs and re-releases.
 - Personal ratings, independent season ratings/status, notes, tags, collections, archive and restore.
-- Search, filters, sorting and aggregate viewing counts.
+- Search, filters, sorting, favourite views, detailed viewing/runtime counts and nested collection management.
+- Edit season/episode metadata, generate missing numbered placeholders without assuming viewing history, and recover unsaved drafts after revision conflicts.
 - Excel (.xlsx) and CSV worksheet/column mapping, validated previews and explicit season grouping. JSON backups retain stable identities and annotations.
 - Revision-guarded local IndexedDB and authenticated Cloudflare D1 repository adapters.
-- Hugging Face OAuth with owner-subject verification, one-time state and PKCE, hashed revocable sessions and same-origin mutation checks.
+- Hugging Face OAuth with owner-subject verification, one-time state and PKCE, hashed revocable sessions, same-origin mutation checks and database-backed application rate limiting.
 - Optional owner-initiated TVmaze metadata lookup, confirmed matches and attribution. No external artwork is automatically imported.
 
 ## Modes and deployment

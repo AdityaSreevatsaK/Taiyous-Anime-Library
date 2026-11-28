@@ -3,7 +3,7 @@
 The public demonstration does not connect to private storage. The private journal opens at /?private=1 and fails closed until all environment bindings exist on the exact authorised HTTPS origin.
 
 ## Dedicated infrastructure and identity
-- Create a dedicated D1 database for Anime Library; bind it as ANIME_DB in the approved Cloudflare Pages environment. Never reuse a Novel/Manga database. Apply migrations 0001 and 0002 in order to the dedicated database after owner approval.
+- Create a dedicated D1 database for Anime Library; bind it as ANIME_DB in the approved Cloudflare Pages environment. Never reuse a Novel/Manga database. Apply migrations 0001, 0002 and 0003 in order to the dedicated database after owner approval.
 - Register a confidential Hugging Face OAuth application in https://huggingface.co/settings/connected-applications with exact callback https://taiyous-anime-library.pages.dev/api/auth/callback (or a separately approved staging origin and separate registration). Only openid and profile scopes are required. Do not request repository/dataset access.
 - Set ANIME_APP_ORIGIN to the exact authorised HTTPS origin, HF_CLIENT_ID, HF_CLIENT_SECRET (secret), and HF_OWNER_SUBJECT (the immutable sub from a trusted verified owner identity; do not guess from username). Never commit these values or expose VITE variables.
 - Restrict configuration to the intended deployment environment; preview hosts must not have production bindings. Use rate limiting on sign-in and callback routes before public activation.
@@ -19,3 +19,8 @@ References: https://huggingface.co/docs/hub/en/oauth and https://developers.clou
 The owner-initiated TVmaze lookup requests only the entered show title. TVmaze documents CC BY-SA API reuse with attribution and ShareAlike. The journal retains source IDs and links and fills missing year/genres only. Validate live matching/rate limiting and attribution before production; no artwork or playback has been enabled.
 
 The current canonical snapshot limit is 1.5 MB, below D1's documented 2 MB row/string limit. Use JSON backups and a reviewed partitioning migration before a collection exceeds that limit; never silently truncate or discard viewing records. The XLSX parser is bounded to 1.5 MB compressed, 12 MB expanded, 20 worksheets, 1,000 data rows and 40 columns per non-empty sheet. CSV has the same row and column limits.
+
+## Application hardening
+Application-side fixed-window D1 rate limits: 12 combined sign-in/callback attempts per 10 minutes per Cloudflare-provided client address; 12 metadata lookups and 30 saves per minute per authenticated owner. Keys are HMAC digests using the existing server secret, not stored raw addresses or usernames. Missing client-address headers share a fallback bucket. These are defence-in-depth, not a substitute for edge-level bot protection or quota monitoring; verify Cloudflare header provenance, concurrent rate enforcement, and D1 migration 0003 in staging. The official Hugging Face OIDC discovery document confirms the configured endpoints, S256 and confidential-client authentication: https://huggingface.co/.well-known/openid-configuration.
+
+If a save conflicts with another device or the session expires, export the unsaved draft before explicitly reloading the current saved version or signing in again. A backup is not automatically merged; never blindly restore a stale complete snapshot over newer viewing history.

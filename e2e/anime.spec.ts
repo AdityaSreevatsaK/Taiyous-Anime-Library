@@ -165,3 +165,40 @@ test('private journal uses revision-aware transport without writing local browse
   await expect(page.getByText('Local journal · not signed in',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:/Cloud test franchise/})).toHaveCount(0);
 });
+
+test('favourites and collection management preserve the franchise and its history',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Add to favourites',exact:true}).click();
+  await page.getByRole('button',{name:'Favourites (1)',exact:true}).click();
+  await expect(page.getByRole('button',{name:/The Azure Archive/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/The Clockwork Garden/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Manage collections',exact:true}).click();
+  await page.getByLabel('Collection name',{exact:true}).fill('Regression collection');
+  await page.getByRole('button',{name:'Add collection',exact:true}).click();
+  await page.getByLabel('Select collection').selectOption({label:'Regression collection'});
+  await page.getByLabel('Collection name',{exact:true}).fill('Renamed collection');
+  await page.getByRole('button',{name:'Save collection',exact:true}).click();
+  await expect(page.getByRole('checkbox',{name:'Renamed collection'})).toBeVisible();
+  await page.getByRole('checkbox',{name:'Renamed collection'}).check();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Delete collection',exact:true}).click();
+  await expect(page.getByRole('checkbox',{name:'Renamed collection'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Remove from favourites',exact:true})).toBeVisible();
+});
+test('stale cloud saves preserve a draft and allow an explicit reload',async({page})=>{
+  const saved={schemaVersion:1,mediaKind:'anime',revision:2,entries:[],progress:[],seasonAnnotations:[],collections:[]};
+  await page.route('**/api/library',route=>route.fulfill({status:route.request().method()==='PUT'?409:200,contentType:'application/json',body:JSON.stringify(route.request().method()==='PUT'?{error:'Revision conflict'}:saved)}));
+  await page.goto('/?private=1');
+  await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
+  await page.getByLabel('Anime title',{exact:true}).fill('Unsaved fictional draft');
+  await page.getByRole('button',{name:'Create anime',exact:true}).click();
+  await page.getByRole('button',{name:'Save library',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Recover unsaved changes'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Unsaved fictional draft'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Export unsaved draft'})).toBeVisible();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Reload saved library'}).click();
+  await expect(page.getByText('Latest saved library loaded.')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Unsaved fictional draft'})).toHaveCount(0);
+});
