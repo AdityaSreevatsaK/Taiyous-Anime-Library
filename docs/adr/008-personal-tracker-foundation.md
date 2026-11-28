@@ -24,3 +24,6 @@ Adds immutable catalogue commands, bounded CSV parsing and mapped import preview
 
 ## Journal interface increment
 The public demo remains explicitly fictional and in memory; localhost-only ?local=1 opens an empty independent IndexedDB journal. Explicit saves use the repository revision guard and unsaved navigation warnings. The interface supports catalogue creation, renaming, season and episode additions, independent season annotations, collection creation/assignment, aggregate statistics, sorting, CSV preview and selected rows, and local JSON backup/restore. Native XLSX, deletion workflows, full film modelling, authenticated cloud transport and metadata artwork remain follow-ups. No real file input is exposed in the public demo. Browser tests verify local save/reload and demo separation.
+
+## Private cloud implementation increment
+Adds same-origin Pages API, dedicated D1 auth migration, Hugging Face OAuth state/PKCE and owner-subject verification, hashed expiring/revocable sessions, strict origin checks on mutations and client cloud repository. Private mode starts empty and requires authenticated GET before showing data. See [private setup](../PRIVATE_SETUP.md). No actual OAuth registration, D1 database, configuration or live integration tests have occurred. Rate limiting and real staging verification remain required before activation.

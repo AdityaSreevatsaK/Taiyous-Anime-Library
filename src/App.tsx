@@ -6,32 +6,36 @@ import { emptyProgress, markEpisode, setWatchStatus, summariseProgress, updateAn
 import type { AnimeEntry, AnimeProgress, AnimeWatchStatus } from './domain/types';
 import { decodeLibrary, emptyLibrary, exportLibrary, type LibrarySnapshot } from './domain/library';
 import { IndexedDbLibraryRepository } from './domain/libraryRepository';
+import { CloudLibraryRepository, SignInRequired, signOut } from './domain/cloudLibraryRepository';
 import { addAnime, addSeason, addEpisode, renameAnime, updateSeasonAnnotation } from './domain/catalogueCommands';
 import { ImportTools, downloadBackup } from './components/ImportTools';
 import './styles.css';
 
 const statuses: AnimeWatchStatus[] = ['planned', 'watching', 'paused', 'completed', 'dropped'];
 const localAllowed = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-const localMode = localAllowed && new URLSearchParams(window.location.search).get('local') === '1';
-const repository = new IndexedDbLibraryRepository();
+const cloudMode = new URLSearchParams(window.location.search).get('private') === '1';
+const localMode = !cloudMode && localAllowed && new URLSearchParams(window.location.search).get('local') === '1';
+const persistentMode = localMode || cloudMode;
+const repository = cloudMode ? new CloudLibraryRepository() : new IndexedDbLibraryRepository();
 const newId = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const demoSnapshot = (): LibrarySnapshot => ({...emptyLibrary(), entries: structuredClone(entries), progress: structuredClone(initialProgress), collections: structuredClone(collections)});
 const labelStatus = (s: AnimeWatchStatus) => s[0]!.toUpperCase() + s.slice(1);
 
 function progressFor(state: Record<string, AnimeProgress>, entry: AnimeEntry): AnimeProgress {
-  return state[entry.id] ?? emptyProgress(entry.id);
+  return Object.hasOwn(state,entry.id) ? state[entry.id]! : emptyProgress(entry.id);
 }
 
 export default function App() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [genreFilter, setGenreFilter] = useState('all');
-  const [snapshot, setSnapshot] = useState<LibrarySnapshot>(() => localMode ? emptyLibrary() : demoSnapshot());
-  const [selectedId, setSelectedId] = useState(localMode ? '' : entries[0]?.id ?? '');
-  const [tagDraft, setTagDraft] = useState(localMode ? '' : initialProgress[0]?.tags.join(', ') ?? '');
-  const [loaded, setLoaded] = useState(!localMode);
+  const [snapshot, setSnapshot] = useState<LibrarySnapshot>(() => persistentMode ? emptyLibrary() : demoSnapshot());
+  const [selectedId, setSelectedId] = useState(persistentMode ? '' : entries[0]?.id ?? '');
+  const [tagDraft, setTagDraft] = useState(persistentMode ? '' : initialProgress[0]?.tags.join(', ') ?? '');
+  const [loaded, setLoaded] = useState(!persistentMode);
   const [busy, setBusy] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -44,18 +48,18 @@ export default function App() {
   const progress = Object.fromEntries(snapshot.progress.map(item => [item.animeId, item]));
   const genres = [...new Set(catalogue.flatMap(entry => entry.genres))].sort();
   useEffect(() => {
-    if (!localMode) return;
+    if (!persistentMode) return;
     let active = true;
     repository.load().then(s => {
       if (!active) return;
       setSnapshot(s); setSelectedId(s.entries[0]?.id ?? '');
       setTagDraft(s.progress.find(p => p.animeId === s.entries[0]?.id)?.tags.join(', ') ?? '');
       setLoaded(true);
-    }).catch(() => { if (active) setError('Local library could not be loaded. Existing data has not been overwritten.'); });
+    }).catch(e => { if (active) { setNeedsLogin(e instanceof SignInRequired); setError(e instanceof Error ? e.message : 'Library could not be loaded. Existing data has not been overwritten.'); } });
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (!localMode || !dirty) return;
+    if (!persistentMode || !dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -68,12 +72,25 @@ export default function App() {
     try { apply(fn()); } catch (e) { setError(e instanceof Error ? e.message : 'Unable to apply change'); }
   }
   async function save() {
-    if (!localMode || !loaded || lock.current) return;
+    if (!persistentMode || !loaded || lock.current) return;
     lock.current = true; setBusy(true); setError(''); setMessage('');
-    try { setSnapshot(await repository.save(snapshot.revision, snapshot)); setDirty(false); setMessage('Saved on this device.'); }
+    try { setSnapshot(await repository.save(snapshot.revision, snapshot)); setDirty(false); setMessage(cloudMode?'Saved to private cloud.':'Saved on this device.'); }
     catch (e) { setError(e instanceof Error ? e.message : 'Save failed. Changes remain unsaved.'); }
     finally { lock.current = false; setBusy(false); }
   }
+  async function logout() {
+    if (!cloudMode || lock.current || (dirty && !window.confirm('Discard unsaved edits and sign out?'))) return;
+    lock.current=true;setBusy(true);
+    try { await signOut(); setSnapshot(emptyLibrary());setDirty(false);window.location.replace('/'); }
+    catch(e){setError(e instanceof Error?e.message:'Sign-out failed');}
+    finally{lock.current=false;setBusy(false);}
+  }
+  useEffect(()=>{
+    if(!cloudMode)return;
+    const restore=(e:PageTransitionEvent)=>{if(e.persisted)window.location.reload();};
+    window.addEventListener('pageshow',restore);
+    return ()=>window.removeEventListener('pageshow',restore);
+  },[]);
   const matches = searchCatalogue(catalogue, query).filter(item =>
     (statusFilter === 'all' || progressFor(progress, item).status === statusFilter) &&
     (genreFilter === 'all' || item.genres.includes(genreFilter)) &&
@@ -95,7 +112,7 @@ export default function App() {
     setTagDraft(progressFor(progress, entry).tags.join(', '));
   }
 
-  if (!loaded) return <main className="app"><h1>Taiyou's Anime Library</h1><p role="status">{error || 'Opening local library…'}</p></main>;
+  if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{error || 'Opening journal…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login">Sign in with Hugging Face</a>}<p><a href="/">Return to synthetic demo</a></p></header></main>;
   const completed = catalogue.filter(a=>progressFor(progress,a).status==='completed').length;
   const watching = catalogue.filter(a=>progressFor(progress,a).status==='watching').length;
   const watchedTotal = catalogue.reduce((sum,a)=>sum+summariseProgress(a,progressFor(progress,a)).watchedKnown,0);
@@ -104,7 +121,7 @@ export default function App() {
       <div className="topline">
         <span className="brand-symbol" aria-hidden="true">日</span>
         <span className="eyebrow">TAIYOU'S PERSONAL LIBRARY <span className="dot">/</span> ANIME</span>
-        <span className="demo-pill">{localMode ? 'Local journal · not signed in' : 'Synthetic demo'}</span>
+        <span className="demo-pill">{cloudMode?'Private owner journal':localMode ? 'Local journal · not signed in' : 'Synthetic demo'}</span>
       </div>
       <div className="headline">
         <div>
@@ -113,10 +130,10 @@ export default function App() {
           <p className="intro">Follow each story, season and special. Every episode you mark is tracked individually, never guessed from a number.</p>
         </div>
         <div className="hero-count" aria-label={String(catalogue.length) + ' series available'}>
-          <strong>{catalogue.length.toString().padStart(2, '0')}</strong><span>{localMode?'your franchises':'sample series'}</span>
+          <strong>{catalogue.length.toString().padStart(2, '0')}</strong><span>{persistentMode?'your franchises':'sample series'}</span>
         </div>
       </div>
-      <p className="notice">{localMode ? 'Local development journal: explicit saves persist only on this device. No account or cloud sync. Keep backups.' : <><strong>Demo only.</strong> Use fictional data only. Changes reset on refresh. No account, external metadata or streaming is connected.</>}{localAllowed && !localMode && <> <a href="?local=1">Open local journal</a></>}</p>
+      <p className="notice">{cloudMode?'Private cloud journal: save explicitly to sync across devices. Export regular backups.':localMode ? 'Local development journal: explicit saves persist only on this device. No account or cloud sync. Keep backups.' : <><strong>Demo only.</strong> Use fictional data only. Changes reset on refresh. No account, external metadata or streaming is connected.</>}{!persistentMode&&<> <a href="?private=1">Open private journal</a>{localAllowed&&<> · <a href="?local=1">Open local journal</a></>}</>}</p>
     </header>
 
     <fieldset className="journal-workspace" disabled={busy}>
@@ -128,10 +145,10 @@ export default function App() {
       </div>
       <div className="journal-toolbar">
         <button className="primary-action" onClick={()=>setShowAdd(v=>!v)} aria-expanded={showAdd}>+ Add anime</button>
-        <button onClick={()=>setShowImport(v=>!v)} aria-expanded={showImport}>{localMode?'Import / restore':'Try sample import'}</button>
-        {localMode && <><button onClick={()=>perform(()=>{downloadBackup(snapshot);return snapshot;})}>Export backup</button>
+        <button onClick={()=>setShowImport(v=>!v)} aria-expanded={showImport}>{persistentMode?'Import / restore':'Try sample import'}</button>
+        {persistentMode && <><button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(e instanceof Error?e.message:'Export failed');}}}>Export backup</button>
           <button className="primary-action" disabled={!dirty} onClick={()=>void save()}>Save library</button>
-          <span role="status">{dirty?'Unsaved changes':message||'No unsaved changes'}</span></>}
+          <span role="status">{dirty?'Unsaved changes':message||'No unsaved changes'}</span>{cloudMode&&<button onClick={()=>void logout()}>Sign out</button>}</>}
       </div>
       {error && <p className="journal-error" role="alert">{error}</p>}
       {showAdd && <form className="journal-form" onSubmit={e=>{
@@ -147,7 +164,7 @@ export default function App() {
         <label>Episode total (optional)<input name="total" type="number" min="0" max="100000"/></label>
         <button className="primary-action" type="submit">Create anime</button>
       </form>}
-      {showImport && <ImportTools snapshot={snapshot} localMode={localMode} onApply={next=>{apply(next);setSelectedId(next.entries[0]?.id??'');setTagDraft(next.progress.find(p=>p.animeId===next.entries[0]?.id)?.tags.join(', ')??'');setShowImport(false);}}/>}
+      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);setSelectedId(next.entries[0]?.id??'');setTagDraft(next.progress.find(p=>p.animeId===next.entries[0]?.id)?.tags.join(', ')??'');setShowImport(false);}}/>}
     <div className="workspace">
       <section className="catalogue" aria-labelledby="catalogue-heading">
         <div className="section-heading"><div><p className="eyebrow">THE SHELF</p><h2 id="catalogue-heading">Browse your catalogue</h2></div><span className="count">{matches.length} shown</span></div>
@@ -291,6 +308,6 @@ export default function App() {
       </section>
     </div>
     </fieldset>
-    <footer>{localMode?'Local development journal · Manual device saves · No cloud connection':'Standalone anime tracker prototype · Local-only synthetic data · No external services connected'}</footer>
+    <footer>{cloudMode?'Private owner journal · Authenticated cloud storage':localMode?'Local development journal · Manual device saves · No cloud connection':'Standalone anime tracker prototype · Local-only synthetic data · No external services connected'}</footer>
   </main>;
 }

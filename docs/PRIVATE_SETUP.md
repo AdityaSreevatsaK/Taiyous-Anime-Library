@@ -1,0 +1,16 @@
+# Private Anime Library setup (not yet activated)
+
+The public demonstration does not connect to private storage. The private journal opens at /?private=1 and fails closed until all environment bindings exist on the exact authorised HTTPS origin.
+
+## Dedicated infrastructure and identity
+- Create a dedicated D1 database for Anime Library; bind it as ANIME_DB in the approved Cloudflare Pages environment. Never reuse a Novel/Manga database. Apply migrations 0001 and 0002 in order to the dedicated database after owner approval.
+- Register a confidential Hugging Face OAuth application in https://huggingface.co/settings/connected-applications with exact callback https://taiyous-anime-library.pages.dev/api/auth/callback (or a separately approved staging origin and separate registration). Only openid and profile scopes are required. Do not request repository/dataset access.
+- Set ANIME_APP_ORIGIN to the exact authorised HTTPS origin, HF_CLIENT_ID, HF_CLIENT_SECRET (secret), and HF_OWNER_SUBJECT (the immutable sub from a trusted verified owner identity; do not guess from username). Never commit these values or expose VITE variables.
+- Restrict configuration to the intended deployment environment; preview hosts must not have production bindings. Use rate limiting on sign-in and callback routes before public activation.
+
+## Security and operational acceptance
+State and S256 PKCE, one-time database-backed attempts, exact origin/redirect, provider userinfo, owner subject check, hashed revocable session tokens, Secure HttpOnly cookies, same-origin mutation checks and revision-guarded D1 writes are implemented. Sessions expire after 12 hours; OAuth attempts after 10 minutes. Provider tokens are not persisted. The app uses explicit saves; stale revisions reject rather than overwrite.
+ 
+Before activating: use a dedicated staging environment, validate actual D1 migrations/RETURNING behaviour, OAuth token exchange and owner subject, cross-device collisions, logout/replay and CSRF, browser storage isolation, secure headers, rate limits, backup and recovery, Cloudflare quotas, and deployment rollback. Review database restoration with exported JSON and versioned backups. Do not enter private history until the real deployment is verified.
+ 
+References: https://huggingface.co/docs/hub/en/oauth and https://developers.cloudflare.com/d1/platform/limits/

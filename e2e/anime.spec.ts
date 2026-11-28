@@ -98,3 +98,16 @@ test('sample CSV preview imports explicitly selected fictional rows only',async(
   await expect(page.getByRole('button',{name:/The Lantern Voyage/})).toBeVisible();
   await expect(page.getByRole('button',{name:/The Silver Orchard/})).toHaveCount(0);
 });
+
+test('private journal fails closed without configuration and offers login only after 401',async({page})=>{
+  await page.route('**/api/library',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"not configured"}'}));
+  await page.goto('/?private=1');
+  await expect(page.getByText('Private cloud is not configured.')).toBeVisible();
+  await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
+  await page.unroute('**/api/library');
+  await page.route('**/api/library',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":"sign-in required"}'}));
+  await page.reload();
+  await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
+});

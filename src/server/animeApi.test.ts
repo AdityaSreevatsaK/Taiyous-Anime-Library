@@ -1,0 +1,66 @@
+import { describe,expect,it,vi } from 'vitest';
+import { handleAnimeApi,type AnimeEnv } from './animeApi';
+import type { D1Binding,D1Statement } from './d1LibraryRepository';
+const origin='https://anime.example.test';
+const attempts=new Map<string,{verifier:string;expires_at:number}>();
+const sessions=new Map<string,{owner_subject:string;expires_at:number}>();
+function database():D1Binding{
+  attempts.clear();sessions.clear();
+  return {prepare(sql:string){
+    let v:(string|number)[]=[];
+    const s:D1Statement={bind(...args){v=args;return s;},
+      async first<T>(){
+        if(sql.includes('DELETE FROM anime_oauth_attempts')){const row=attempts.get(String(v[0]));if(row&&row.expires_at>Number(v[1])){attempts.delete(String(v[0]));return row as T;}return null;}
+        if(sql.includes('FROM anime_sessions')){const row=sessions.get(String(v[0]));return row&&row.expires_at>Number(v[1])?row as T:null;}
+        return null;
+      },
+      async run(){
+        if(sql.startsWith('INSERT INTO anime_oauth_attempts'))attempts.set(String(v[0]),{verifier:String(v[1]),expires_at:Number(v[2])});
+        if(sql.startsWith('INSERT INTO anime_sessions'))sessions.set(String(v[0]),{owner_subject:String(v[1]),expires_at:Number(v[2])});
+        if(sql.includes('DELETE FROM anime_sessions WHERE token_hash'))sessions.delete(String(v[0]));
+        return {success:true,meta:{changes:1}};
+      }};
+    return s;
+  }};
+}
+const env=():AnimeEnv=>({ANIME_DB:database(),ANIME_APP_ORIGIN:origin,HF_CLIENT_ID:'example-client',HF_CLIENT_SECRET:'example-secret',HF_OWNER_SUBJECT:'owner'});
+const req=(path:string,init?:RequestInit)=>new Request(origin+path,init);
+describe('private API security',()=>{
+  it('fails closed without complete configuration or on unexpected host',async()=>{
+    expect((await handleAnimeApi(req('/api/library'),{})).status).toBe(503);
+    expect((await handleAnimeApi(new Request('https://preview.example.test/api/library'),env())).status).toBe(503);
+  });
+  it('rejects unauthenticated reads and cross-origin mutation',async()=>{
+    const e=env();
+    const r=await handleAnimeApi(req('/api/library'),e);
+    expect(r.status).toBe(401);expect(r.headers.get('Cache-Control')).toContain('no-store');
+    expect((await handleAnimeApi(req('/api/library',{method:'PUT',headers:{Origin:'https://other.test'}}),e)).status).toBe(403);
+    expect((await handleAnimeApi(req('/api/auth/logout',{method:'POST'}),e)).status).toBe(403);
+  });
+  it('binds OAuth state, consumes attempts, authorises only owner and revokes session',async()=>{
+    const e=env(),provider=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({access_token:'fake-token',token_type:'Bearer'})).mockResolvedValueOnce(Response.json({sub:'owner'}));
+    const login=await handleAnimeApi(req('/api/auth/login'),e,provider);
+    expect(login.status).toBe(303);
+    const location=new URL(login.headers.get('Location')!);
+    expect(location.hostname).toBe('huggingface.co');expect(location.searchParams.get('scope')).toBe('openid profile');
+    const state=location.searchParams.get('state')!;
+    const flow=login.headers.get('Set-Cookie')!.split(';')[0]!;
+    expect(login.headers.get('Set-Cookie')).toContain('HttpOnly');
+    expect((await handleAnimeApi(req('/api/auth/callback?code=example&state=wrong',{headers:{Cookie:flow}}),e,provider)).status).toBe(400);
+    const callback=await handleAnimeApi(req('/api/auth/callback?code=example&state='+state,{headers:{Cookie:flow}}),e,provider);
+    expect(callback.status).toBe(303);expect(callback.headers.get('Location')).toBe(origin+'/?private=1');
+    const cookie=callback.headers.getSetCookie().find(c=>c.startsWith('__Host-taiyou-anime-session='))!.split(';')[0]!;
+    expect((await handleAnimeApi(req('/api/library',{headers:{Cookie:cookie}}),e,provider)).status).toBe(200);
+    expect((await handleAnimeApi(req('/api/auth/callback?code=example&state='+state,{headers:{Cookie:flow}}),e,provider)).status).toBe(400);
+    expect((await handleAnimeApi(req('/api/auth/logout',{method:'POST',headers:{Cookie:cookie,Origin:origin}}),e,provider)).status).toBe(204);
+    expect((await handleAnimeApi(req('/api/library',{headers:{Cookie:cookie}}),e,provider)).status).toBe(401);
+  });
+  it('refuses another provider identity',async()=>{
+    const e=env(),provider=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({access_token:'fake-token',token_type:'Bearer'})).mockResolvedValueOnce(Response.json({sub:'other'}));
+    const login=await handleAnimeApi(req('/api/auth/login'),e,provider);
+    const state=new URL(login.headers.get('Location')!).searchParams.get('state')!;
+    const flow=login.headers.get('Set-Cookie')!.split(';')[0]!;
+    const r=await handleAnimeApi(req('/api/auth/callback?code=example&state='+state,{headers:{Cookie:flow}}),e,provider);
+    expect(r.status).toBe(403);expect(sessions.size).toBe(0);
+  });
+});
