@@ -35,3 +35,8 @@
 - [ ] Staging, full browser/security checks, rollback and owner release approval
 
 Only the **fictional public Cloudflare Pages UI** has been approved and deployed. Streaming, scraping, paid APIs, private user data, media assets and private cloud backend integration remain out of scope.
+
+## Journal implementation increment (PR #7)
+Implemented in branch: versioned bounded snapshots, local and D1 adapters, validated XLSX/CSV import, confirmed multi-season grouping, independent annotations, archive/restore, local and private journal interfaces, OAuth owner-only API, SQLite migration checks and TVmaze metadata lookup with explicit attribution.
+
+Pending live staging: OAuth registration, D1 bindings and actual migration, verified owner identity, rate limiting, real two-device sync, backup/recovery, provider integration smoke tests and deployment approval. Pending product refinements: comprehensive anime-specific metadata coverage, licensed cover artwork, lawful optional links, collection rename/delete, favourites navigation and final visual acceptance.

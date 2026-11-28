@@ -14,3 +14,8 @@ State and S256 PKCE, one-time database-backed attempts, exact origin/redirect, p
 Before activating: use a dedicated staging environment, validate actual D1 migrations/RETURNING behaviour, OAuth token exchange and owner subject, cross-device collisions, logout/replay and CSRF, browser storage isolation, secure headers, rate limits, backup and recovery, Cloudflare quotas, and deployment rollback. Review database restoration with exported JSON and versioned backups. Do not enter private history until the real deployment is verified.
  
 References: https://huggingface.co/docs/hub/en/oauth and https://developers.cloudflare.com/d1/platform/limits/
+
+## Metadata and data limits
+The owner-initiated TVmaze lookup requests only the entered show title. TVmaze documents CC BY-SA API reuse with attribution and ShareAlike. The journal retains source IDs and links and fills missing year/genres only. Validate live matching/rate limiting and attribution before production; no artwork or playback has been enabled.
+
+The current canonical snapshot limit is 1.5 MB, below D1's documented 2 MB row/string limit. Use JSON backups and a reviewed partitioning migration before a collection exceeds that limit; never silently truncate or discard viewing records. The XLSX parser is bounded to 1.5 MB compressed, 12 MB expanded, 20 worksheets, 1,000 data rows and 40 columns per non-empty sheet. CSV has the same row and column limits.

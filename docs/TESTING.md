@@ -29,3 +29,6 @@ Evidence: [GitHub Actions 44317525755](https://github.com/AdityaSreevatsaK/Taiyo
 
 ## Persistence foundation tests
 `src/domain/library.test.ts` tests versioned round trips, season ratings, malformed/oversized data, identity and reference checks, cycles, unsafe URLs and revision conflicts. IndexedDB transaction and cloud integration tests remain required before private release.
+
+## Journal branch tests
+Playwright verifies isolated local saves/reload, sample CSV row selection, compressed native XLSX worksheet selection, private-mode fail-closed behaviour, mocked private transport, reversible archive and responsive/keyboard controls. Vitest covers runtime validation, season grouping, provider normalisation, OAuth mock state/owner/session isolation and D1 adapter mock semantics. `npm test` also runs Node 22 SQLite migration checks. Real Cloudflare and Hugging Face staging remain independent release gates.

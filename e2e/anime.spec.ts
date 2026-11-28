@@ -140,3 +140,28 @@ test('archive and restore preserve an existing fictional franchise and rating',a
   await page.getByRole('button',{name:'Back to library',exact:true}).click();
   await expect(page.getByRole('button',{name:/The Azure Archive/})).toBeVisible();
 });
+
+test('private journal uses revision-aware transport without writing local browser state',async({page})=>{
+  let stored={schemaVersion:1,mediaKind:'anime',revision:0,entries:[],progress:[],seasonAnnotations:[],collections:[]};
+  await page.route('**/api/library',async route=>{
+    if(route.request().method()==='PUT'){
+      const submitted=route.request().postDataJSON();
+      expect(submitted.revision).toBe(stored.revision);
+      stored={...submitted,revision:stored.revision+1};
+    }
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(stored)});
+  });
+  await page.goto('/?private=1');
+  await expect(page.getByText('Private owner journal',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
+  await page.getByLabel('Anime title',{exact:true}).fill('Cloud test franchise');
+  await page.getByRole('button',{name:'Create anime',exact:true}).click();
+  await page.getByRole('button',{name:'Save library',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Saved to private cloud.'})).toBeVisible();
+  expect(stored.revision).toBe(1);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Cloud test franchise',exact:true})).toBeVisible();
+  await page.goto('/?local=1');
+  await expect(page.getByText('Local journal · not signed in',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Cloud test franchise/})).toHaveCount(0);
+});
