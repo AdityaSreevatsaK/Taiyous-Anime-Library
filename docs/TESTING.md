@@ -25,3 +25,7 @@ Runtime import validation, error/loading/offline behaviour, real-device/browser 
 Vitest is deliberately scoped to `src/` and Playwright to `e2e/`; never let the two runners discover each other's tests.
 
 Evidence: [GitHub Actions 44317525755](https://github.com/AdityaSreevatsaK/Taiyous-Anime-Library/actions/runs/44317525755). An automated viewport pass does not substitute for manual device and assistive-technology verification.
+
+
+## Persistence foundation tests
+`src/domain/library.test.ts` tests versioned round trips, season ratings, malformed/oversized data, identity and reference checks, cycles, unsafe URLs and revision conflicts. IndexedDB transaction and cloud integration tests remain required before private release.
