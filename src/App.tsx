@@ -5,7 +5,7 @@ import { searchCatalogue } from './domain/search';
 import { emptyProgress, markEpisode, setWatchStatus, summariseProgress, updateAnnotations } from './domain/progress';
 import type { AnimeEntry, AnimeProgress, AnimeWatchStatus, AnimeFormat, AnimeEpisodeKind } from './domain/types';
 import { decodeLibrary, emptyLibrary, type LibrarySnapshot } from './domain/library';
-import { IndexedDbLibraryRepository } from './domain/libraryRepository';
+import { IndexedDbLibraryRepository, RevisionConflict } from './domain/libraryRepository';
 import { CloudLibraryRepository, SignInRequired, signOut } from './domain/cloudLibraryRepository';
 import { addAnime, addSeason, addEpisode, renameAnime, updateSeasonAnnotation, setArchived } from './domain/catalogueCommands';
 import { ImportTools, downloadBackup } from './components/ImportTools';
@@ -40,6 +40,7 @@ export default function App() {
   const [loaded, setLoaded] = useState(!persistentMode);
   const [busy, setBusy] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
+  const [saveConflict,setSaveConflict]=useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -84,9 +85,21 @@ export default function App() {
   async function save() {
     if (!persistentMode || !loaded || lock.current) return;
     lock.current = true; setBusy(true); setError(''); setMessage('');
-    try { setSnapshot(await repository.save(snapshot.revision, snapshot)); setDirty(false); setMessage(cloudMode?'Saved to private cloud.':'Saved on this device.'); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Save failed. Changes remain unsaved.'); }
+    try { setSnapshot(await repository.save(snapshot.revision, snapshot)); setDirty(false);setSaveConflict(false); setMessage(cloudMode?'Saved to private cloud.':'Saved on this device.'); }
+    catch (e) { setSaveConflict(e instanceof RevisionConflict);setNeedsLogin(e instanceof SignInRequired);setError(e instanceof Error ? e.message : 'Save failed. Changes remain unsaved.'); }
     finally { lock.current = false; setBusy(false); }
+  }
+  async function reloadSaved(){
+    if(lock.current)return;
+    if(dirty&&!window.confirm('Replace this unsaved draft with the latest saved version? Export your draft first if you need it.'))return;
+    lock.current=true;setBusy(true);setError('');
+    try{
+      const latest=await repository.load();
+      const first=latest.entries.find(a=>!latest.archivedAnimeIds?.includes(a.id));
+      setSnapshot(latest);setSelectedId(first?.id??'');setTagDraft(latest.progress.find(p=>p.animeId===first?.id)?.tags.join(', ')??'');
+      setDirty(false);setSaveConflict(false);setNeedsLogin(false);setShowArchived(false);setFavouritesOnly(false);setCollectionFilter('');setStatusFilter('all');setMessage('Latest saved library loaded.');
+    }catch(e){setNeedsLogin(e instanceof SignInRequired);setError(e instanceof Error?e.message:'Reload failed');}
+    finally{lock.current=false;setBusy(false);}
   }
   async function logout() {
     if (!cloudMode || lock.current || (dirty && !window.confirm('Discard unsaved edits and sign out?'))) return;
@@ -174,6 +187,7 @@ export default function App() {
           <span role="status">{dirty?'Unsaved changes':message||'No unsaved changes'}</span>{cloudMode&&<button onClick={()=>void logout()}>Sign out</button>}</>}
       </div>
       {error && <p className="journal-error" role="alert">{error}</p>}
+      {persistentMode&&(saveConflict||needsLogin)&&<div className="import-panel"><h3>Recover unsaved changes</h3><p>Your draft has not been discarded. Export it before reloading or signing in again.</p><div className="journal-toolbar"><button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(String(e));}}}>Export unsaved draft</button><button onClick={()=>void reloadSaved()}>Reload saved library</button>{cloudMode&&needsLogin&&<button onClick={()=>{if(window.confirm('Have you exported any unsaved edits? Signing in leaves this page.'))window.location.assign('/api/auth/login');}}>Sign in again</button>}</div></div>}
       {showAdd && <form className="journal-form" onSubmit={e=>{
         e.preventDefault(); const data=new FormData(e.currentTarget);
         try {

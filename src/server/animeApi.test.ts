@@ -4,8 +4,9 @@ import type { D1Binding,D1Statement } from './d1LibraryRepository';
 const origin='https://anime.example.test';
 const attempts=new Map<string,{verifier:string;expires_at:number}>();
 const sessions=new Map<string,{owner_subject:string;expires_at:number}>();
+const limits=new Map<string,{count:number;expires_at:number}>();
 function database():D1Binding{
-  attempts.clear();sessions.clear();
+  attempts.clear();sessions.clear();limits.clear();
   return {prepare(sql:string){
     let v:(string|number)[]=[];
     const s:D1Statement={bind(...args){v=args;return s;},
@@ -15,6 +16,12 @@ function database():D1Binding{
         return null;
       },
       async run(){
+        if(sql.startsWith('INSERT INTO anime_rate_limits')){
+          const [key,expiry,now,limit]=v;const old=limits.get(String(key));
+          if(old&&old.expires_at>Number(now)&&old.count>=Number(limit))return {success:true,meta:{changes:0}};
+          limits.set(String(key),old&&old.expires_at>Number(now)?{...old,count:old.count+1}:{count:1,expires_at:Number(expiry)});
+          return {success:true,meta:{changes:1}};
+        }
         if(sql.startsWith('INSERT INTO anime_oauth_attempts'))attempts.set(String(v[0]),{verifier:String(v[1]),expires_at:Number(v[2])});
         if(sql.startsWith('INSERT INTO anime_sessions'))sessions.set(String(v[0]),{owner_subject:String(v[1]),expires_at:Number(v[2])});
         if(sql.includes('DELETE FROM anime_sessions WHERE token_hash'))sessions.delete(String(v[0]));
@@ -63,4 +70,12 @@ describe('private API security',()=>{
     const r=await handleAnimeApi(req('/api/auth/callback?code=example&state='+state,{headers:{Cookie:flow}}),e,provider);
     expect(r.status).toBe(403);expect(sessions.size).toBe(0);
   });
+});
+
+it('limits excessive OAuth requests before allocating another attempt',async()=>{
+  const e=env();
+  for(let i=0;i<12;i++)expect((await handleAnimeApi(req('/api/auth/login'),e)).status).toBe(303);
+  const blocked=await handleAnimeApi(req('/api/auth/login'),e);
+  expect(blocked.status).toBe(429);expect(blocked.headers.get('Retry-After')).toBe('600');
+  expect(attempts.size).toBe(12);
 });

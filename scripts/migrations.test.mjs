@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 test('actual SQLite schema protects revisions and consumes one-time OAuth attempts',()=>{
   const db=new DatabaseSync(':memory:');
   try{
-    for(const path of ['migrations/0001_library.sql','migrations/0002_auth.sql'])db.exec(readFileSync(path,'utf8'));
+    for(const path of ['migrations/0001_library.sql','migrations/0002_auth.sql','migrations/0003_rate_limits.sql'])db.exec(readFileSync(path,'utf8'));
     const insert=db.prepare('INSERT INTO anime_library (owner_subject,revision,snapshot) VALUES (?,?,?) ON CONFLICT(owner_subject) DO NOTHING');
     assert.equal(insert.run('owner',1,'{"revision":1}').changes,1);
     assert.equal(insert.run('owner',1,'{"revision":1}').changes,0);
@@ -20,5 +20,22 @@ test('actual SQLite schema protects revisions and consumes one-time OAuth attemp
     db.prepare('INSERT INTO anime_sessions VALUES (?,?,?)').run('hash','owner',200);
     assert.equal(db.prepare('SELECT owner_subject FROM anime_sessions WHERE token_hash=? AND expires_at>?').get('hash',100).owner_subject,'owner');
     assert.equal(db.prepare('SELECT owner_subject FROM anime_sessions WHERE token_hash=? AND expires_at>?').get('hash',200),undefined);
+  }finally{db.close();}
+});
+
+test('rate limits are atomic and reset on expiry',()=>{
+  const db=new DatabaseSync(':memory:');
+  try{
+    db.exec(readFileSync('migrations/0003_rate_limits.sql','utf8'));
+    // Exercise the exact parameterised application statement, without duplicating its logic.
+    const source=readFileSync('src/server/rateLimit.ts','utf8');
+    const statement=source.match(/const SQL = `([\s\S]*?)`;/)?.[1];
+    assert.ok(statement);
+    const consume=db.prepare(statement);
+    assert.equal(consume.run('key',160,100,2).changes,1);
+    assert.equal(consume.run('key',160,100,2).changes,1);
+    assert.equal(consume.run('key',160,100,2).changes,0);
+    assert.equal(consume.run('key',220,160,2).changes,1);
+    assert.equal(db.prepare('SELECT count FROM anime_rate_limits').get().count,1);
   }finally{db.close();}
 });
