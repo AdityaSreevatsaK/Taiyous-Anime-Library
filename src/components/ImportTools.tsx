@@ -1,4 +1,7 @@
 import { useRef, useState } from 'react';
+import {readPersonalWorkbook} from '../domain/personalWorkbook';
+import type {PersonalRow} from '../domain/personalImport';
+import {PersonalWorkbookPanel} from './PersonalWorkbookPanel';
 import { parseWorkbook, type WorkbookSheet } from '../domain/excelImport';
 import { parseCsv, previewCsv, applyCsvSelection, type CsvMapping, type CsvTable } from '../domain/csvImport';
 import { exportLibrary, importLibrary, MAX_IMPORT_BYTES, type LibrarySnapshot } from '../domain/library';
@@ -10,6 +13,7 @@ export function downloadBackup(s:LibrarySnapshot) {
 }
 export function ImportTools({snapshot,localMode,onApply}:{snapshot:LibrarySnapshot;localMode:boolean;onApply:(s:LibrarySnapshot)=>void}){
   const [table,setTable]=useState<CsvTable|null>(null);
+  const [personal,setPersonal]=useState<PersonalRow[]|null>(null);
   const [sheets,setSheets]=useState<WorkbookSheet[]>([]);
   const [sheetIndex,setSheetIndex]=useState(0);
   const [reading,setReading]=useState(false);
@@ -28,15 +32,18 @@ export function ImportTools({snapshot,localMode,onApply}:{snapshot:LibrarySnapsh
     }catch(e){setError(e instanceof Error?e.message:'Invalid table');setTable(null);}
   }
   function sample(){
-    ++readVersion.current;setReading(false);setSheets([]);
+    ++readVersion.current;setReading(false);setSheets([]);setPersonal(null);
     try{chooseTable(parseCsv(SAMPLE));}catch(e){setError(String(e));}
   }
   async function read(file:File,kind:'csv'|'xlsx'|'json'){
     const version=++readVersion.current;
-    setReading(true);setError('');setTable(null);setRestore(null);setSheets([]);setConfirmed(false);setBackupDone(false);
+    setReading(true);setError('');setTable(null);setPersonal(null);setRestore(null);setSheets([]);setConfirmed(false);setBackupDone(false);
     try{
       if(file.size>MAX_IMPORT_BYTES)throw new Error('Import exceeds size limit');
       if(kind==='xlsx'){
+        const custom=await readPersonalWorkbook(file);
+        if(version!==readVersion.current)return;
+        if(custom){setPersonal(custom);return;}
         const workbook=await parseWorkbook(file);
         if(version!==readVersion.current)return;
         setSheets(workbook);setSheetIndex(0);chooseTable(workbook[0]!.table);
@@ -53,13 +60,14 @@ export function ImportTools({snapshot,localMode,onApply}:{snapshot:LibrarySnapsh
   const valid=preview.filter(r=>!r.errors.length&&!r.duplicate&&!excluded.includes(r.row));
   return <section className="import-panel" aria-label="Import and restore">
     <h2>Import your list</h2>
-    <p>{localMode?'Import Excel (.xlsx) or CSV. Choose a worksheet, map columns, review duplicates and select rows. Files are parsed on this device.':'Try a fictional list. Real file import is disabled in the public demo.'}</p>
+    <p>{localMode?'Import Excel (.xlsx) or CSV. Personal workbooks with Name, Rewatch Value, Ending, Personal Opinion, Koi Content and Status are detected automatically and all worksheets are combined. Other workbooks use column mapping. Files are parsed on this device.':'Try a fictional list. Real file import is disabled in the public demo.'}</p>
     <button onClick={sample}>Load sample CSV</button>
     {localMode&&<div className="journal-form"><label>Excel or CSV file<input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f,f.name.toLowerCase().endsWith('.xlsx')?'xlsx':'csv');}}/></label>
       <label>Restore JSON backup<input type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f,'json');}}/></label></div>}
     {reading&&<p role="status">Reading spreadsheet…</p>}
     {sheets.length>0&&<label className="sheet-picker">Worksheet<select aria-label="Worksheet" value={sheetIndex} onChange={e=>{const index=Number(e.target.value);setSheetIndex(index);chooseTable(sheets[index]!.table);}}>{sheets.map((s,i)=><option key={i} value={i}>{s.name}</option>)}</select></label>}
     {error&&<p role="alert">{error}</p>}
+    {personal&&<PersonalWorkbookPanel rows={personal} snapshot={snapshot} onApply={onApply}/>}
     {table&&<>
       <div className="journal-form">{(['title','season','status','rating','total'] as const).map(k=><label key={k}>{k==='total'?'Episode total':k[0]!.toUpperCase()+k.slice(1)}
         <select aria-label={'Map '+k} value={mapping[k]??''} onChange={e=>{const value=e.target.value;setMapping(old=>({...old,[k]:value===''?undefined:Number(value)}));setExcluded([]);}}>

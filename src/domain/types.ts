@@ -54,6 +54,10 @@ export interface AnimeProgress {
   tags: string[];
   collectionIds: string[];
   favourite?: boolean;
+  rewatchValue?: string;
+  ending?: string;
+  romance?: boolean;
+  romanceSource?: string;
 }
 export interface AnimeCollection {
   id: string;

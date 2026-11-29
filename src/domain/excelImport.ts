@@ -6,7 +6,8 @@ const MAX_EXPANDED=12_000_000,MAX_ENTRIES=200,MAX_SHEETS=20;
 /** Inspect ZIP structure and stream-inflate each member under a bounded budget before library parsing.
  * Restrict imports to standard, non-encrypted, non-ZIP64 XLSX archives.
  */
-export async function validateWorkbookZip(file:Blob):Promise<void>{
+export async function readWorkbookParts(file:Blob,capture=false):Promise<Map<string,string>>{
+  const parts=new Map<string,string>();
   if(file.size>MAX_IMPORT_BYTES||file.size<22)throw new Error('Invalid Excel file size');
   const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer);
   const u16=(o:number)=>view.getUint16(o,true),u32=(o:number)=>view.getUint32(o,true);
@@ -37,6 +38,9 @@ export async function validateWorkbookZip(file:Blob):Promise<void>{
     total+=expanded;
     if(total>MAX_EXPANDED)throw new Error('Excel expanded size limit exceeded');
     if(method===0&&compressed!==expanded)throw new Error('Excel stored entry size mismatch');
+    const keep=capture&&name.endsWith('.xml')||capture&&name.endsWith('.rels');
+    const decoder=new TextDecoder('utf-8',{fatal:true});let content='';
+    if(method===0&&keep)content=decoder.decode(bytes.slice(start,start+compressed));
     if(method===8){
       const reader=file.slice(start,start+compressed).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
       let actual=0;
@@ -44,16 +48,21 @@ export async function validateWorkbookZip(file:Blob):Promise<void>{
         while(true){const result=await reader.read();if(result.done)break;
           actual+=result.value.byteLength;
           if(actual>expanded||actual>MAX_EXPANDED){await reader.cancel();throw new Error('Excel decompression limit exceeded');}
+          if(keep)content+=decoder.decode(result.value,{stream:true});
         }
       }finally{reader.releaseLock();}
       if(actual!==expanded)throw new Error('Excel expanded size mismatch');
+      if(keep)content+=decoder.decode();
     }
+    if(keep)parts.set(name,content);
     at=next;
   }
   if(at!==end||!names.has('[Content_Types].xml')||!names.has('xl/workbook.xml'))throw new Error('Not a supported XLSX workbook');
   ranges.sort((a,b)=>a[0]-b[0]);
   for(let i=1;i<ranges.length;i++)if(ranges[i]![0]<ranges[i-1]![1])throw new Error('Overlapping Excel ZIP entries');
+  return parts;
 }
+export async function validateWorkbookZip(file:Blob):Promise<void>{await readWorkbookParts(file);}
 function cell(v:unknown):string{
   if(v===null||v===undefined)return '';
   if(v instanceof Date)return v.toISOString();

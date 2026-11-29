@@ -27,3 +27,6 @@ If a save conflicts with another device or the session expires, export the unsav
 
 ## Cloudflare OAuth troubleshooting
 Workers does not implement Fetch redirect mode `error`. Provider calls use `manual` and reject every non-success response, so credentials are never forwarded to a redirect destination. A 503 includes a fixed diagnostic stage; no token, code, state, credentials or exception details are returned. Restart sign-in from the private journal after a failed callback; the authorisation code and state are single-use. A 403 owner-only response is distinct from an upstream runtime failure.
+
+## Personal workbook import
+The private importer recognises the six named fields across all worksheets, ignores serials and empty title rows, combines case-insensitive NFKC exact title matches and detects explicit bright yellow cell fill (RGB FFFF00 or indexed 13). It keeps original rewatch, ending, opinion and romance source text; the romance tag is optional boolean. Missing status defaults to planned for new entries. Conflicting values require explicit selection, existing nonempty annotations are included in choices, no episode viewing is inferred. The workbook is parsed locally; only the confirmed draft is saved to D1. No personal workbook or titles are committed. Other highlight colours and conditional formatting are not interpreted.
