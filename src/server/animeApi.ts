@@ -64,14 +64,17 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
   const url=new URL(request.url),path=url.pathname,method=request.method;
   const db=env.ANIME_DB,now=Math.floor(Date.now()/1000),callback=env.ANIME_APP_ORIGIN+'/api/auth/callback';
   if(method!=='GET'&&request.headers.get('Origin')!==env.ANIME_APP_ORIGIN)return json(403,{error:'Origin rejected'});
+  let stage='request';
   try{
     if((path==='/api/auth/login'||path==='/api/auth/callback')&&method==='GET'){
+      stage='oauth-rate-limit';
       // Cloudflare supplies this header at its edge. No raw address is stored.
       const ip=(request.headers.get('CF-Connecting-IP')??'unknown').slice(0,80);
       const key=await rateKey(env.HF_CLIENT_SECRET,'oauth:'+ip);
       if(!await consumeRateLimit(db,key,now,12,600))return json(429,{error:'Too many sign-in attempts; retry later'},{'Retry-After':'600'});
     }
     if(path==='/api/auth/login'&&method==='GET'){
+      stage='oauth-login';
       const state=randomToken(),verifier=randomToken();
       await db.prepare('DELETE FROM anime_rate_limits WHERE expires_at <= ?').bind(now).run();
       await db.prepare('DELETE FROM anime_oauth_attempts WHERE expires_at <= ?').bind(now).run();
@@ -85,17 +88,24 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
     if(path==='/api/auth/callback'&&method==='GET'){
       const state=url.searchParams.get('state'),code=url.searchParams.get('code');
       if(!state||state!==readCookie(request,FLOW)||!code||code.length>4096||url.searchParams.has('error'))return json(400,{error:'Invalid OAuth callback'});
+      stage='oauth-consume-attempt';
       const attempt=await db.prepare('DELETE FROM anime_oauth_attempts WHERE state_hash = ? AND expires_at > ? RETURNING verifier').bind(await hash(state),now).first<{verifier:string}>();
       if(!attempt||!tokenPattern.test(attempt.verifier))return json(400,{error:'Expired or reused sign-in attempt'});
-      const tokenResponse=await providerFetch('https://huggingface.co/oauth/token',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/x-www-form-urlencoded',Authorization:'Basic '+btoa(env.HF_CLIENT_ID+':'+env.HF_CLIENT_SECRET)},body:new URLSearchParams({grant_type:'authorization_code',client_id:env.HF_CLIENT_ID,code,redirect_uri:callback,code_verifier:attempt.verifier})});
+      // Workers does not implement redirect:error; manual plus non-2xx rejection never forwards credentials.
+      stage='oauth-token-exchange';
+      const tokenResponse=await providerFetch('https://huggingface.co/oauth/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/x-www-form-urlencoded',Authorization:'Basic '+btoa(env.HF_CLIENT_ID+':'+env.HF_CLIENT_SECRET)},body:new URLSearchParams({grant_type:'authorization_code',client_id:env.HF_CLIENT_ID,code,redirect_uri:callback,code_verifier:attempt.verifier})});
       if(!tokenResponse.ok)return json(401,{error:'Identity verification failed'});
+      stage='oauth-token-decode';
       const tokens=JSON.parse(await readBoundedBody(tokenResponse,65536)) as {access_token?:unknown;token_type?:unknown};
       if(typeof tokens.access_token!=='string'||!tokens.access_token||String(tokens.token_type).toLowerCase()!=='bearer')return json(401,{error:'Identity verification failed'});
       // Verify identity via the fixed provider userinfo endpoint. Do not trust or retain unverified ID tokens.
-      const userResponse=await providerFetch('https://huggingface.co/oauth/userinfo',{redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+tokens.access_token}});
+      stage='oauth-userinfo';
+      const userResponse=await providerFetch('https://huggingface.co/oauth/userinfo',{redirect:'manual',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+tokens.access_token}});
       if(!userResponse.ok)return json(401,{error:'Identity verification failed'});
+      stage='oauth-userinfo-decode';
       const user=JSON.parse(await readBoundedBody(userResponse,65536)) as {sub?:unknown};
       if(user.sub!==env.HF_OWNER_SUBJECT)return json(403,{error:'Owner access only'});
+      stage='oauth-session';
       const previous=readCookie(request,SESSION);
       if(previous)await db.prepare('DELETE FROM anime_sessions WHERE token_hash = ?').bind(await hash(previous)).run();
       const token=randomToken();
@@ -115,8 +125,9 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
       try{query=(JSON.parse(await consumeBody(request)) as {query?:unknown}).query;}catch{return json(400,{error:'Invalid query'});}
       if(typeof query!=='string'||!query.trim()||query.length>200)return json(400,{error:'Invalid query'});
       if(!await consumeRateLimit(db,await rateKey(env.HF_CLIENT_SECRET,'metadata:'+owner),now,12,60))return json(429,{error:'Metadata rate limit; retry later'},{'Retry-After':'60'});
+      stage='metadata-provider';
       const target=new URL('https://api.tvmaze.com/search/shows');target.searchParams.set('q',query.trim());
-      const response=await providerFetch(target,{redirect:'error',signal:AbortSignal.timeout(10000),headers:{Accept:'application/json','User-Agent':'Taiyous-Anime-Library/1.0'}});
+      const response=await providerFetch(target,{redirect:'manual',signal:AbortSignal.timeout(10000),headers:{Accept:'application/json','User-Agent':'Taiyous-Anime-Library/1.0'}});
       if(response.status===429)return json(429,{error:'Metadata provider rate limit; retry later'});
       if(!response.ok)return json(503,{error:'Metadata unavailable'});
       const raw=await readBoundedBody(response,500000);
@@ -136,6 +147,8 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
     return json(404,{error:'Unknown endpoint'});
   }catch(e){
     if(e instanceof RevisionConflict)return json(409,{error:'Revision conflict'});
-    return json(503,{error:'Private service unavailable'});
+    // Fixed stage labels only: never log request URLs, credentials, codes, tokens or exceptions.
+    console.error('Anime Library request failed',stage);
+    return json(503,{error:'Private service unavailable',stage});
   }
 }
