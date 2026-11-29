@@ -19,3 +19,7 @@ Local collection IDs can reference a `parentId`; cycles, authorisation and migra
 
 ## Next persisted schema
 Choose schemaVersion/mediaKind/revision/tombstones via ADR, validate all untrusted JSON with strict size and count limits, reject duplicate IDs, and migrate with backup and rollback. Prevent lost updates with compare-and-swap and two-device tests. No private data in static bundles, URLs or logs.
+
+
+## Version 1 foundation (feature implementation)
+See [ADR-008](adr/008-personal-tracker-foundation.md). The versioned snapshot and repository modules validate data and provide local adapters. This is not a deployed private store or spreadsheet importer.

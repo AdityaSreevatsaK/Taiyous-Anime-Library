@@ -17,7 +17,14 @@ export interface AnimeEpisode {
   releasedOn?: string;
   runtimeMinutes?: number;
 }
+export type AnimeFormat = 'tv' | 'film' | 'special' | 'ova' | 'ona' | 'other';
+export interface MetadataSource {
+  provider: 'tvmaze';
+  externalId: number;
+  retrievedAt: string;
+}
 export interface AnimeSeason {
+  format?: AnimeFormat;
   id: string;
   title: string;
   /** null: official regular-episode total unknown. Specials are not included. */
@@ -34,6 +41,7 @@ export interface AnimeEntry {
   releaseYear?: number;
   /** Optional, rights-reviewed artwork only. None in synthetic demo. */
   artwork?: { url: string; source: string; licence: string; attribution: string };
+  metadataSources?: MetadataSource[];
   seasons: AnimeSeason[];
 }
 export interface AnimeProgress {
@@ -45,6 +53,7 @@ export interface AnimeProgress {
   comment?: string;
   tags: string[];
   collectionIds: string[];
+  favourite?: boolean;
 }
 export interface AnimeCollection {
   id: string;

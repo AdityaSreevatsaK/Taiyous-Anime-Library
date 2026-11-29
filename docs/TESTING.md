@@ -25,3 +25,12 @@ Runtime import validation, error/loading/offline behaviour, real-device/browser 
 Vitest is deliberately scoped to `src/` and Playwright to `e2e/`; never let the two runners discover each other's tests.
 
 Evidence: [GitHub Actions 44317525755](https://github.com/AdityaSreevatsaK/Taiyous-Anime-Library/actions/runs/44317525755). An automated viewport pass does not substitute for manual device and assistive-technology verification.
+
+
+## Persistence foundation tests
+`src/domain/library.test.ts` tests versioned round trips, season ratings, malformed/oversized data, identity and reference checks, cycles, unsafe URLs and revision conflicts. IndexedDB transaction and cloud integration tests remain required before private release.
+
+## Journal branch tests
+Playwright verifies isolated local saves/reload, sample CSV row selection, compressed native XLSX worksheet selection, private-mode fail-closed behaviour, mocked private transport, reversible archive and responsive/keyboard controls. Vitest covers runtime validation, season grouping, provider normalisation, OAuth mock state/owner/session isolation and D1 adapter mock semantics. `npm test` also runs Node 22 SQLite migration checks. Real Cloudflare and Hugging Face staging remain independent release gates.
+
+Further coverage: collection reparenting and cycle rejection, favourite preservation, generated episode identity, known/unknown runtime, OAuth throttling, actual SQLite rate-window reset, and Playwright collection management and conflict recovery. CI remains synthetic and cannot verify the actual Cloudflare edge, Hugging Face consent or cross-device production storage.

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { sampleWorkbook } from './fixtures/workbook';
 
 test('synthetic catalogue is functional without private metadata requests', async ({ page }) => {
   const remoteRequests: string[] = [];
@@ -69,3 +70,135 @@ for (const width of [320, 375, 390, 768, 1280]) {
     expect(overflow).toBe(false);
   });
 }
+
+test('local journal creates franchises and persists an explicitly saved season rating', async ({page})=>{
+  await page.goto('/?local=1');
+  await expect(page.getByText('Local journal · not signed in')).toBeVisible();
+  await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
+  await page.getByLabel('Anime title',{exact:true}).fill('Local fictional example');
+  await page.getByLabel('First season',{exact:true}).fill('First arc');
+  await page.getByRole('button',{name:'Create anime',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Local fictional example'})).toBeVisible();
+  await page.getByLabel('First arc rating',{exact:true}).selectOption('8');
+  await page.getByRole('button',{name:'Save library',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Local fictional example'})).toBeVisible();
+  await expect(page.getByLabel('First arc rating',{exact:true})).toHaveValue('8');
+  await page.goto('/');
+  await expect(page.getByText('Synthetic demo')).toBeVisible();
+  await expect(page.getByRole('button',{name:/Local fictional example/})).toHaveCount(0);
+});
+test('sample CSV preview imports explicitly selected fictional rows only',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Try sample import'}).click();
+  await page.getByRole('button',{name:'Load sample CSV'}).click();
+  await expect(page.getByText('2 selected of 2 rows.',{exact:false})).toBeVisible();
+  await page.getByRole('checkbox',{name:/The Silver Orchard/}).uncheck();
+  await page.getByRole('button',{name:'Import selected rows'}).click();
+  await expect(page.getByRole('button',{name:/The Lantern Voyage/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/The Silver Orchard/})).toHaveCount(0);
+});
+
+test('private journal fails closed without configuration and offers login only after 401',async({page})=>{
+  await page.route('**/api/library',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"not configured"}'}));
+  await page.goto('/?private=1');
+  await expect(page.getByText('Private cloud is not configured.')).toBeVisible();
+  await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
+  await page.unroute('**/api/library');
+  await page.route('**/api/library',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":"sign-in required"}'}));
+  await page.reload();
+  await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
+});
+
+test('native XLSX import selects the intended worksheet and saves an independent local catalogue',async({page})=>{
+  await page.goto('/?local=1');
+  await page.getByRole('button',{name:'Import / restore'}).click();
+  await page.getByLabel('Excel or CSV file').setInputFiles({name:'synthetic.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:sampleWorkbook()});
+  await expect(page.getByLabel('Worksheet',{exact:true})).toBeVisible();
+  await page.getByLabel('Worksheet',{exact:true}).selectOption({label:'Second'});
+  await expect(page.getByRole('checkbox',{name:/Second fictional anime/})).toBeChecked();
+  await page.getByRole('button',{name:'Import selected rows'}).click();
+  await expect(page.getByRole('button',{name:/Second fictional anime/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/First fictional anime/})).toHaveCount(0);
+  await expect(page.getByLabel('My rating')).toHaveValue('9');
+  await page.getByRole('button',{name:'Save library'}).click();
+  await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
+});
+
+test('archive and restore preserve an existing fictional franchise and rating',async({page})=>{
+  await page.goto('/');
+  await page.getByLabel('My rating',{exact:true}).selectOption('10');
+  await page.getByRole('button',{name:'Move to archive',exact:true}).click();
+  await expect(page.getByRole('button',{name:/The Azure Archive/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Archived (1)',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'The Azure Archive'})).toBeVisible();
+  await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
+  await page.getByRole('button',{name:'Restore to library',exact:true}).click();
+  await page.getByRole('button',{name:'Back to library',exact:true}).click();
+  await expect(page.getByRole('button',{name:/The Azure Archive/})).toBeVisible();
+});
+
+test('private journal uses revision-aware transport without writing local browser state',async({page})=>{
+  let stored={schemaVersion:1,mediaKind:'anime',revision:0,entries:[],progress:[],seasonAnnotations:[],collections:[]};
+  await page.route('**/api/library',async route=>{
+    if(route.request().method()==='PUT'){
+      const submitted=route.request().postDataJSON();
+      expect(submitted.revision).toBe(stored.revision);
+      stored={...submitted,revision:stored.revision+1};
+    }
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(stored)});
+  });
+  await page.goto('/?private=1');
+  await expect(page.getByText('Private owner journal',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
+  await page.getByLabel('Anime title',{exact:true}).fill('Cloud test franchise');
+  await page.getByRole('button',{name:'Create anime',exact:true}).click();
+  await page.getByRole('button',{name:'Save library',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Saved to private cloud.'})).toBeVisible();
+  expect(stored.revision).toBe(1);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Cloud test franchise',exact:true})).toBeVisible();
+  await page.goto('/?local=1');
+  await expect(page.getByText('Local journal · not signed in',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Cloud test franchise/})).toHaveCount(0);
+});
+
+test('favourites and collection management preserve the franchise and its history',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Add to favourites',exact:true}).click();
+  await page.getByRole('button',{name:'Favourites (1)',exact:true}).click();
+  await expect(page.getByRole('button',{name:/The Azure Archive/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/The Clockwork Garden/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Manage collections',exact:true}).click();
+  await page.getByLabel('Collection name',{exact:true}).fill('Regression collection');
+  await page.getByRole('button',{name:'Add collection',exact:true}).click();
+  await page.getByLabel('Select collection').selectOption({label:'Regression collection'});
+  await page.getByLabel('Collection name',{exact:true}).fill('Renamed collection');
+  await page.getByRole('button',{name:'Save collection',exact:true}).click();
+  await expect(page.getByRole('checkbox',{name:'Renamed collection'})).toBeVisible();
+  await page.getByRole('checkbox',{name:'Renamed collection'}).check();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Delete collection',exact:true}).click();
+  await expect(page.getByRole('checkbox',{name:'Renamed collection'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Remove from favourites',exact:true})).toBeVisible();
+});
+test('stale cloud saves preserve a draft and allow an explicit reload',async({page})=>{
+  const saved={schemaVersion:1,mediaKind:'anime',revision:2,entries:[],progress:[],seasonAnnotations:[],collections:[]};
+  await page.route('**/api/library',route=>route.fulfill({status:route.request().method()==='PUT'?409:200,contentType:'application/json',body:JSON.stringify(route.request().method()==='PUT'?{error:'Revision conflict'}:saved)}));
+  await page.goto('/?private=1');
+  await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
+  await page.getByLabel('Anime title',{exact:true}).fill('Unsaved fictional draft');
+  await page.getByRole('button',{name:'Create anime',exact:true}).click();
+  await page.getByRole('button',{name:'Save library',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Recover unsaved changes'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Unsaved fictional draft'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Export unsaved draft'})).toBeVisible();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Reload saved library'}).click();
+  await expect(page.getByText('Latest saved library loaded.')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Unsaved fictional draft'})).toHaveCount(0);
+});

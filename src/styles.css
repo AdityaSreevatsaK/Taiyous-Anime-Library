@@ -1,6 +1,6 @@
 :root{font-family:Inter,"Segoe UI",system-ui,sans-serif;background:#0e1724;color:#f4efe7;font-synthesis:none;color-scheme:dark}
 *{box-sizing:border-box}
-html{scroll-behaviour:smooth}
+html{scroll-behavior:smooth}
 body{margin:0;min-width:320px}
 button,input,select,textarea{font:inherit}
 button,select,input[type=checkbox]{cursor:pointer}
@@ -98,4 +98,53 @@ footer{margin:28px 0 0;color:#9eb1c4;font-size:12px;line-height:1.5}
 @media(max-width:950px){.workspace{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-count{display:none}}
 @media(max-width:620px){.headline{padding:14px 0 4px}.cards{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.notes-grid{grid-template-columns:1fr}.tags-editor,.collections{grid-column:auto}.status-section{align-items:stretch;flex-direction:column}.status-section select{width:100%}.demo-pill{margin-left:0}.app{padding:16px}.catalogue,.detail{padding:16px}}
 @media(max-width:360px){.filters{grid-template-columns:1fr}.filters label:first-child{grid-column:auto}.stats strong{font-size:27px}.series-card{gap:9px}.poster{width:64px;height:87px}.tags-row{flex-wrap:wrap}.save-tags{width:100%}}
-@media(prefers-reduced-motion:reduce){html{scroll-behaviour:auto}.series-card{transition:none}.series-card:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.series-card{transition:none}.series-card:hover{transform:none}}
+/* Journal controls: synthetic public demo, opt-in localhost persistence. */
+body{background:radial-gradient(ellipse at 80% 0%,#26344b 0,transparent 38%),#0e1724}
+.masthead{position:relative;background:linear-gradient(115deg,#101d2d,#1e2d3c 70%,#302c29);border:1px solid #435267;border-radius:20px;padding:clamp(16px,3vw,36px);box-shadow:0 16px 42px #070d1666}
+.notice a{color:#f3d5a6}
+.journal-workspace{border:0;padding:0;margin:0;min-width:0}
+.journal-dashboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0 14px}
+.journal-dashboard>div{border:1px solid #394a5f;background:#172536;border-radius:12px;padding:14px;display:grid;gap:6px;min-width:0}
+.journal-dashboard strong{font:clamp(23px,3vw,36px) Georgia,serif;color:#e7be81}
+.journal-dashboard span{font-size:12px;color:#c1cbd8;overflow-wrap:anywhere}
+.journal-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.journal-toolbar button,.journal-form button,.compact-form button,.import-panel button{min-height:44px;border:1px solid #69798d;background:#213248;border-radius:8px;padding:9px 15px;color:#f4efe7}
+button.primary-action{background:#e7be81;color:#162232;border-color:#e7be81;font-weight:700}
+button:disabled{opacity:.55;cursor:not-allowed}
+.journal-toolbar span{font-size:12px;color:#c1cbd8}
+.journal-form,.compact-form,.season-annotations{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:14px 0}
+.journal-form label,.compact-form label,.season-annotations label{display:grid;gap:5px;font-size:12px;color:#cbd6e2;flex:1 1 120px;min-width:0}
+.journal-form input,.compact-form input,.season-annotations select{width:100%;min-width:0}
+.journal-form,.import-panel{border:1px solid #40566a;background:#172536;border-radius:12px;padding:16px}
+.import-panel{margin-top:16px}
+.import-rows{list-style:none;margin:12px 0;padding:0;max-height:320px;overflow:auto}
+.import-rows li{border-bottom:1px solid #43566b;padding:8px;overflow-wrap:anywhere}
+.import-rows label,.restore-confirm{display:flex;align-items:center;gap:9px}
+.import-rows input,.restore-confirm input{min-height:20px;width:20px;height:20px;flex-shrink:0}
+.restore-confirm{margin:12px 0;font-size:13px}
+.journal-error{color:#ffc4b7;background:#432d33;border:1px solid #9e5f5d;padding:12px;border-radius:8px;overflow-wrap:anywhere}
+.season-annotations,.season-form{padding:0 12px}
+.collection-form{grid-column:1/-1}
+.gold-text{color:#e7be81}
+.series-title,.detail-top h2,.season-count,.seasons summary>span:first-child{overflow-wrap:anywhere}
+.notes-grid .collections label{flex-direction:row}
+@media(max-width:620px){.journal-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}.journal-form label,.compact-form label{flex-basis:100%}.journal-form button,.compact-form button{width:100%}.season-annotations label{flex-basis:100%}.status-section select{min-width:0}.hero-count{display:none}}
+
+.journal-link{display:inline-block;background:#e7be81;color:#162232;border-radius:8px;padding:12px 16px;font-weight:700;text-decoration:none}.masthead a:not(.journal-link){color:#f3d5a6}
+
+.sheet-picker{display:grid;gap:6px;max-width:320px;margin:12px 0;color:#cbd6e2;font-size:13px}
+
+.metadata-panel{border:1px solid #43566b;border-radius:10px;padding:12px;margin:12px 0;min-width:0}
+.metadata-panel summary{cursor:pointer;font-weight:700;color:#e7be81;min-height:28px}
+.metadata-panel p{color:#bfcbd7;font-size:12px;line-height:1.6}
+.metadata-panel a{color:#e7be81;overflow-wrap:anywhere}
+.metadata-fields label:has(textarea){flex-basis:100%}
+.metadata-results{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.metadata-results li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px solid #43566b;border-radius:8px}
+.metadata-results li span{flex:1;color:#bfcbd7;font-size:12px}
+.metadata-results button,.archive-action{min-height:44px;border:1px solid #69798d;border-radius:8px;background:#213248;color:#f4efe7;padding:9px 14px}
+.format-chip{font-size:10px;color:#e7be81;font-weight:400}
+.compact-form select,.journal-form select,.metadata-fields textarea{width:100%;min-width:0}
+
+.journal-navigation{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.journal-navigation button{border:1px solid #53637b;color:#f4efe7;background:#172536;border-radius:8px;min-height:44px;padding:8px 13px}.journal-navigation button[aria-pressed=true],.favourite-action[aria-pressed=true]{border-color:#e7be81;background:#394035;color:#f7d39b}.journal-statistics{margin:12px 0 18px;border:1px solid #43566b;border-radius:10px;padding:12px}.journal-statistics summary,.season-editor summary{cursor:pointer;font-weight:700;color:#e7be81}.journal-statistics dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.journal-statistics dt{font-size:12px;color:#c1cbd8}.journal-statistics dd{font:22px Georgia,serif;margin:5px 0 0}.season-editor{margin:10px 12px;padding:10px;min-width:0}.seasons .season-editor summary{padding:8px;font-size:12px;white-space:normal}.season-editor .sheet-picker{max-width:100%}.favourite-action{margin:6px 0}.journal-navigation button:focus-visible{outline-offset:2px}

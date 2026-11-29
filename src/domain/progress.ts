@@ -61,7 +61,8 @@ export function summariseProgress(entry: AnimeEntry, progress: AnimeProgress) {
     watchedRegular,
     listedEpisodes: episodes.length,
     expectedRegular,
-    watchedSpecials: watchedKnown.length - watchedRegular,
+    watchedSpecials: watchedKnown.filter(e=>e.kind!=='regular'&&!e.editionOfEpisodeId).length,
+    watchedRereleases: watchedKnown.filter(e=>!!e.editionOfEpisodeId).length,
     unknownWatchedIds: [...watched].filter(id => !valid.has(id)),
     /** A true value is evidence of the enumerated total, not permission to mark other episodes. */
     allKnownRegularWatched: expectedRegular !== null && regular.length === expectedRegular && watchedRegular === expectedRegular,

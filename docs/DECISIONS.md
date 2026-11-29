@@ -33,3 +33,6 @@ Create `docs/adr/NNN-title.md` with: Status; Date; Problem; Options and cost; De
 
 ## ADR-003 implementation note
 The synthetic branch implements pure episode-set transitions and explicit status commands. This does not constitute approval of a persisted schema or automatic completion inference.
+
+## ADR-008 (29 November 2026)
+See [personal tracker foundation](adr/008-personal-tracker-foundation.md): owner-approved product scope, Cloudflare D1 canonical storage direction, Hugging Face OAuth preferred identity, optional TVmaze metadata with attribution, local-first development and private-only cloud access. Selected design is implemented in PR #7 but live services, credentials and release are not yet authorised or verified. Earlier ADRs remain historical where superseded.
