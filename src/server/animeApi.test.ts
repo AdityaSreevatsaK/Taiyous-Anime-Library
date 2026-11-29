@@ -55,6 +55,8 @@ describe('private API security',()=>{
     expect(login.headers.get('Set-Cookie')).toContain('HttpOnly');
     expect((await handleAnimeApi(req('/api/auth/callback?code=example&state=wrong',{headers:{Cookie:flow}}),e,provider)).status).toBe(400);
     const callback=await handleAnimeApi(req('/api/auth/callback?code=example&state='+state,{headers:{Cookie:flow}}),e,provider);
+    expect(provider.mock.calls).toHaveLength(2);
+    for(const [,init] of provider.mock.calls)expect(init?.redirect).toBe('manual');
     expect(callback.status).toBe(303);expect(callback.headers.get('Location')).toBe(origin+'/?private=1');
     const cookie=callback.headers.getSetCookie().find(c=>c.startsWith('__Host-taiyou-anime-session='))!.split(';')[0]!;
     expect((await handleAnimeApi(req('/api/library',{headers:{Cookie:cookie}}),e,provider)).status).toBe(200);
@@ -78,4 +80,22 @@ it('limits excessive OAuth requests before allocating another attempt',async()=>
   const blocked=await handleAnimeApi(req('/api/auth/login'),e);
   expect(blocked.status).toBe(429);expect(blocked.headers.get('Retry-After')).toBe('600');
   expect(attempts.size).toBe(12);
+});
+
+it('does not follow token endpoint redirects or create a session',async()=>{
+  const e=env(),provider=vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null,{status:302,headers:{Location:'https://unexpected.example/token'}}));
+  const login=await handleAnimeApi(req('/api/auth/login'),e,provider);
+  const state=new URL(login.headers.get('Location')!).searchParams.get('state')!;
+  const flow=login.headers.get('Set-Cookie')!.split(';')[0]!;
+  const result=await handleAnimeApi(req('/api/auth/callback?code=example&state='+state,{headers:{Cookie:flow}}),e,provider);
+  expect(result.status).toBe(401);expect(provider).toHaveBeenCalledTimes(1);expect(provider.mock.calls[0]![1]?.redirect).toBe('manual');expect(sessions.size).toBe(0);
+});
+it('reports a fixed safe failure stage without disclosing the upstream exception',async()=>{
+  const e=env(),provider=vi.fn<typeof fetch>().mockRejectedValueOnce(new Error('synthetic sensitive exception'));
+  const login=await handleAnimeApi(req('/api/auth/login'),e,provider);
+  const state=new URL(login.headers.get('Location')!).searchParams.get('state')!;
+  const flow=login.headers.get('Set-Cookie')!.split(';')[0]!;
+  const result=await handleAnimeApi(req('/api/auth/callback?code=example&state='+state,{headers:{Cookie:flow}}),e,provider);
+  expect(result.status).toBe(503);expect(await result.json()).toEqual({error:'Private service unavailable',stage:'oauth-token-exchange'});
+  expect(sessions.size).toBe(0);
 });
