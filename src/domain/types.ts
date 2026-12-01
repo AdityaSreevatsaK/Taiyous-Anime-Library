@@ -22,6 +22,9 @@ export interface MetadataSource {
   provider: 'tvmaze';
   externalId: number;
   retrievedAt: string;
+  communityRating?: number;
+  listedEpisodeCount?: number;
+  seasonCounts?: {season:number;episodes:number}[];
 }
 export interface AnimeSeason {
   format?: AnimeFormat;

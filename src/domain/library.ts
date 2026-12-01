@@ -81,9 +81,9 @@ function entry(v: unknown,p: string): AnimeEntry {
     return {url,source:str(a.source,p),licence:str(a.licence,p),attribution:str(a.attribution,p)};
   });
   const metadataSources=opt(o.metadataSources,x=>arr(x,p,(v,q)=>{
-    const s=obj(v,q,['provider','externalId','retrievedAt']);
+    const s=obj(v,q,['provider','externalId','retrievedAt','communityRating','listedEpisodeCount','seasonCounts']);
     if(s.provider!=='tvmaze')return fail(q,'unsupported metadata source');
-    return {provider:'tvmaze' as const,externalId:int(s.externalId,q,1),retrievedAt:str(s.retrievedAt,q,40)};
+    return {provider:'tvmaze' as const,externalId:int(s.externalId,q,1),retrievedAt:str(s.retrievedAt,q,40),communityRating:opt(s.communityRating,v=>{if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>10)return fail(q,'invalid community rating');return v;}),listedEpisodeCount:opt(s.listedEpisodeCount,v=>int(v,q,0,100000)),seasonCounts:opt(s.seasonCounts,v=>{const counts=arr(v,q,(x,r)=>{const count=obj(x,r,['season','episodes']);return {season:int(count.season,r,0,10000),episodes:int(count.episodes,r,0,100000)};},500);unique(counts.map(x=>x.season),q);return counts;})};
   },100));
   if(metadataSources)unique(metadataSources.map(s=>s.externalId),p);
   return {kind:'anime',id:id(o.id,p),title:str(o.title,p),aliases:strings(o.aliases,p),genres:strings(o.genres,p),metadataSources,
