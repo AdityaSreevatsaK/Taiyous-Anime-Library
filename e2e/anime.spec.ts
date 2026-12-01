@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { sampleWorkbook } from './fixtures/workbook';
+import { sampleWorkbook, personalWorkbook } from './fixtures/workbook';
 
 test('synthetic catalogue is functional without private metadata requests', async ({ page }) => {
   const remoteRequests: string[] = [];
@@ -201,4 +201,25 @@ test('stale cloud saves preserve a draft and allow an explicit reload',async({pa
   await page.getByRole('button',{name:'Reload saved library'}).click();
   await expect(page.getByText('Latest saved library loaded.')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Unsaved fictional draft'})).toHaveCount(0);
+});
+
+test('personal workbook merges every worksheet, detects yellow and resolves conflicting fields',async({page})=>{
+ await page.goto('/?local=1');
+ await page.getByRole('button',{name:'Import / restore'}).click();
+ await page.getByLabel('Excel or CSV file').setInputFiles({name:'synthetic-personal.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:personalWorkbook()});
+ await expect(page.getByText('3 rows · 2 unique titles · 1 favourites · 1 titles needing review')).toBeVisible();
+ const panel=page.getByRole('region',{name:'Personal workbook preview'});
+ await expect(panel.getByRole('button',{name:'Import all 2 titles'})).toBeDisabled();
+ await panel.getByLabel('Romance Tag (source value)').selectOption('Yup');
+ await panel.getByLabel('Watch Status').selectOption('Completed');
+ await panel.getByRole('button',{name:'Import all 2 titles'}).click();
+ await expect(page.getByRole('heading',{name:'Fictional Arc',exact:true})).toBeVisible();
+ await expect(page.getByLabel('Edit Romance Tag')).toHaveValue('yes');
+ await expect(page.getByRole('button',{name:'Remove from favourites',exact:true})).toBeVisible();
+ await expect(page.getByLabel('Comment',{exact:true})).toHaveValue('Synthetic note');
+ await page.getByRole('button',{name:'Save library',exact:true}).click();
+ await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
+ await page.reload();
+ await expect(page.getByLabel('Edit Romance Tag')).toHaveValue('yes');
+ await expect(page.getByRole('button',{name:'Favourites (1)',exact:true})).toBeVisible();
 });

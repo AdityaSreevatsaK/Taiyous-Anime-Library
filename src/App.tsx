@@ -48,6 +48,9 @@ export default function App() {
   const [collectionFilter, setCollectionFilter] = useState('');
   const [showArchived,setShowArchived]=useState(false);
   const [favouritesOnly,setFavouritesOnly]=useState(false);
+  const [romanceFilter,setRomanceFilter]=useState('all');
+  const [endingFilter,setEndingFilter]=useState('');
+  const [rewatchFilter,setRewatchFilter]=useState('');
   const [manageCollections,setManageCollections]=useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
@@ -118,7 +121,9 @@ export default function App() {
     (statusFilter === 'all' || progressFor(progress, item).status === statusFilter) &&
     (genreFilter === 'all' || item.genres.includes(genreFilter)) &&
     (!collectionFilter || progressFor(progress,item).collectionIds.includes(collectionFilter)) &&
-    (!favouritesOnly || progressFor(progress,item).favourite===true))
+    (!favouritesOnly || progressFor(progress,item).favourite===true) &&
+    (romanceFilter==='all'||(romanceFilter==='unknown'?progressFor(progress,item).romance===undefined:progressFor(progress,item).romance===(romanceFilter==='yes'))) &&
+    (!endingFilter||progressFor(progress,item).ending===endingFilter) && (!rewatchFilter||progressFor(progress,item).rewatchValue===rewatchFilter))
     .sort((a,b) => sort === 'rating' ? (progressFor(progress,b).rating ?? 0) - (progressFor(progress,a).rating ?? 0) || a.title.localeCompare(b.title)
       : sort === 'recent' ? progressFor(progress,b).updatedAt.localeCompare(progressFor(progress,a).updatedAt) || a.title.localeCompare(b.title)
       : a.title.localeCompare(b.title));
@@ -222,6 +227,9 @@ export default function App() {
               {genres.map(genre => <option value={genre} key={genre}>{genre}</option>)}
             </select>
           </label>
+          <label>Romance Tag<select value={romanceFilter} onChange={e=>setRomanceFilter(e.target.value)}><option value="all">All</option><option value="yes">Yes</option><option value="no">No</option><option value="unknown">Unspecified</option></select></label>
+          <label>Ending<select value={endingFilter} onChange={e=>setEndingFilter(e.target.value)}><option value="">All endings</option>{[...new Set(snapshot.progress.map(p=>p.ending).filter(Boolean))].sort().map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+          <label>Rewatch Value<select value={rewatchFilter} onChange={e=>setRewatchFilter(e.target.value)}><option value="">All values</option>{[...new Set(snapshot.progress.map(p=>p.rewatchValue).filter(Boolean))].sort().map(v=><option key={v} value={v}>{v}</option>)}</select></label>
           <label>Sort by<select value={sort} onChange={e=>setSort(e.target.value)}><option value="title">Title</option><option value="rating">Rating</option><option value="recent">Recently updated</option></select></label>
           <label>Collection<select value={collectionFilter} onChange={e=>setCollectionFilter(e.target.value)}><option value="">All collections</option>{groups.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select></label>
         </div>
@@ -324,8 +332,12 @@ export default function App() {
                   {Array.from({ length: 10 }, (_, index) => index + 1).map(rating => <option key={rating} value={rating}>{rating}/10</option>)}
                 </select>
               </label>
-              <label>Comment
-                <textarea rows={3} maxLength={2000} value={current.comment ?? ''} onChange={event => changeProgress(selected.id, state => updateAnnotations(state, { comment: event.target.value }, new Date().toISOString()))} placeholder="Your thoughts on this story…" />
+              <label>Rewatch Value<input value={current.rewatchValue??''} maxLength={4096} onChange={e=>changeProgress(selected.id,p=>({...p,rewatchValue:e.target.value||undefined,updatedAt:now()}))}/></label>
+              <label>Ending<input value={current.ending??''} maxLength={4096} onChange={e=>changeProgress(selected.id,p=>({...p,ending:e.target.value||undefined,updatedAt:now()}))}/></label>
+              <label>Romance Tag<select aria-label="Edit Romance Tag" value={current.romance===undefined?'':current.romance?'yes':'no'} onChange={e=>changeProgress(selected.id,p=>({...p,romance:e.target.value===''?undefined:e.target.value==='yes',romanceSource:undefined,updatedAt:now()}))}><option value="">Unspecified</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+              {current.romanceSource&&<p className="season-note">Original romance value: {current.romanceSource}</p>}
+              <label>Personal Opinion
+                <textarea aria-label="Comment" rows={3} maxLength={2000} value={current.comment ?? ''} onChange={event => changeProgress(selected.id, state => updateAnnotations(state, { comment: event.target.value }, new Date().toISOString()))} placeholder="Your thoughts on this story…" />
               </label>
               <div className="tags-editor">
                 <label htmlFor="tags">Personal tags (comma-separated)</label>
