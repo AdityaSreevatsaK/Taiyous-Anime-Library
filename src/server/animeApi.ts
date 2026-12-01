@@ -1,7 +1,7 @@
 import { exportLibrary, importLibrary, MAX_IMPORT_BYTES } from '../domain/library';
 import { RevisionConflict } from '../domain/libraryRepository';
 import { D1LibraryRepository, type D1Binding } from './d1LibraryRepository';
-import { normaliseTvmazeResults } from '../domain/metadata';
+import { normaliseTvmazeResults,normaliseTvmazeDetail } from '../domain/metadata';
 import { consumeRateLimit, rateKey } from './rateLimit';
 
 export interface AnimeEnv {
@@ -118,20 +118,23 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
       if(token){const result=await db.prepare('DELETE FROM anime_sessions WHERE token_hash = ?').bind(await hash(token)).run();if(!result.success)throw new Error('Session revocation failed');}
       return new Response(null,{status:204,headers:{...headers,'Set-Cookie':cookie(SESSION,'',0)}});
     }
-    if(path==='/api/metadata/search'&&method==='POST'){
+    if((path==='/api/metadata/search'||path==='/api/metadata/detail')&&method==='POST'){
       const owner=await sessionOwner(request,env,now);
       if(!owner)return json(401,{error:'Sign-in required'});
-      let query:unknown;
-      try{query=(JSON.parse(await consumeBody(request)) as {query?:unknown}).query;}catch{return json(400,{error:'Invalid query'});}
-      if(typeof query!=='string'||!query.trim()||query.length>200)return json(400,{error:'Invalid query'});
+      let body:{query?:unknown;externalId?:unknown};
+      try{body=JSON.parse(await readBoundedBody(request,4096));}catch{return json(400,{error:'Invalid query'});}
+      if(!body||typeof body!=='object'||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json(400,{error:'Invalid query'});
+      const detail=path.endsWith('/detail'),query=body.query,id=body.externalId;
+      if(detail?typeof id!=='number'||!Number.isSafeInteger(id)||id<1:typeof query!=='string'||!query.trim()||query.length>200)return json(400,{error:'Invalid query'});
       if(!await consumeRateLimit(db,await rateKey(env.HF_CLIENT_SECRET,'metadata:'+owner),now,12,60))return json(429,{error:'Metadata rate limit; retry later'},{'Retry-After':'60'});
       stage='metadata-provider';
-      const target=new URL('https://api.tvmaze.com/search/shows');target.searchParams.set('q',query.trim());
+      const target=new URL(detail?'https://api.tvmaze.com/shows/'+String(id):'https://api.tvmaze.com/search/shows');
+      if(detail)target.searchParams.set('embed','episodes');else target.searchParams.set('q',String(query).trim());
       const response=await providerFetch(target,{redirect:'manual',signal:AbortSignal.timeout(10000),headers:{Accept:'application/json','User-Agent':'Taiyous-Anime-Library/1.0'}});
       if(response.status===429)return json(429,{error:'Metadata provider rate limit; retry later'});
       if(!response.ok)return json(503,{error:'Metadata unavailable'});
-      const raw=await readBoundedBody(response,500000);
-      return json(200,{results:normaliseTvmazeResults(JSON.parse(raw))});
+      const raw=await readBoundedBody(response,detail?1500000:500000);
+      return json(200,detail?{result:normaliseTvmazeDetail(JSON.parse(raw),Number(id))}:{results:normaliseTvmazeResults(JSON.parse(raw))});
     }
     if(path==='/api/library'&&(method==='GET'||method==='PUT')){
       const owner=await sessionOwner(request,env,now);
