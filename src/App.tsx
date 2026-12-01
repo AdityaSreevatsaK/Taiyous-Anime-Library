@@ -10,6 +10,8 @@ import { CloudLibraryRepository, SignInRequired, signOut } from './domain/cloudL
 import { addAnime, addSeason, addEpisode, renameAnime, updateSeasonAnnotation, setArchived } from './domain/catalogueCommands';
 import { ImportTools, downloadBackup } from './components/ImportTools';
 import { MetadataTools } from './components/MetadataTools';
+import {BulkMetadata} from './components/BulkMetadata';
+import {safePoster,sourceUrl} from './domain/metadata';
 import { CollectionManager, SeasonEditor } from './components/JournalTools';
 import { setFavourite, libraryStats } from './domain/journalTools';
 import './styles.css';
@@ -207,6 +209,7 @@ export default function App() {
         <label>Episode total (optional)<input name="total" type="number" min="0" max="100000"/></label>
         <button className="primary-action" type="submit">Create anime</button>
       </form>}
+      {cloudMode&&<BulkMetadata snapshot={snapshot} onApply={apply}/>}
       {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');const first=next.entries.find(a=>!next.archivedAnimeIds?.includes(a.id));setSelectedId(first?.id??'');setTagDraft(next.progress.find(p=>p.animeId===first?.id)?.tags.join(', ')??'');setShowImport(false);}}/>}
     <div className="workspace">
       <section className="catalogue" aria-labelledby="catalogue-heading">
@@ -241,11 +244,11 @@ export default function App() {
               <button type="button" className={'series-card' + (selectedId === item.id ? ' is-selected' : '')}
                 aria-pressed={selectedId === item.id} onClick={() => choose(item)}>
                 <span aria-hidden="true" className={'poster poster-' + (catalogue.indexOf(item) % 3)}>
-                  <span className="poster-mark">✦</span><span className="poster-number">0{index + 1}</span>
+                  {cloudMode&&safePoster(item.artwork?.url)?<img className="cover-image" src={safePoster(item.artwork?.url)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>e.currentTarget.hidden=true}/>:null}<span className="poster-mark">✦</span><span className="poster-number">0{index + 1}</span>
                 </span>
                 <span className="series-copy">
                   <span className="series-title">{item.title}</span>
-                  <span className="series-meta">{item.genres.join(' · ')}</span>
+                  <span className="series-meta">{item.genres.join(' · ')}</span>{item.metadataSources?.at(-1)?.communityRating!==undefined&&<span className="series-meta">TVmaze {item.metadataSources.at(-1)!.communityRating}/10</span>}
                   <span className="series-foot"><span className="status-chip">{state.status}</span>
                     <span>{stats.watchedKnown} watched</span>{state.favourite&&<span className="gold-text" aria-label="Favourite">★</span>}{state.rating!==undefined&&<span className="gold-text">{state.rating}/10</span>}
                   </span>
@@ -262,6 +265,9 @@ export default function App() {
           <div className="detail-top">
             <p className="eyebrow">SERIES JOURNAL</p>
             <h2 id="detail-heading">{selected.title}</h2>
+            {cloudMode&&safePoster(selected.artwork?.url)&&<img className="detail-cover" src={safePoster(selected.artwork?.url)} alt={selected.title+' cover'} referrerPolicy="no-referrer" onError={e=>e.currentTarget.hidden=true}/>}
+            {selected.metadataSources?.at(-1)&&<p className="season-note"><a href={sourceUrl(selected.metadataSources.at(-1)!.externalId)} target="_blank" rel="noreferrer">TVmaze</a> · {selected.metadataSources.at(-1)!.communityRating??'Unrated'} community score · {selected.metadataSources.at(-1)!.listedEpisodeCount??'Unknown'} listed episodes (not watched)</p>}
+            {selected.metadataSources?.at(-1)?.seasonCounts?.map(s=><p className="season-note" key={s.season}>Provider season {s.season}: {s.episodes} listed episodes</p>)}
             <p className="aliases">{selected.aliases.join(' · ')}</p>
             <p className="synopsis">{selected.synopsis}</p>
             <div className="genre-tags">{selected.genres.map(genre => <span key={genre}>{genre}</span>)}</div>
