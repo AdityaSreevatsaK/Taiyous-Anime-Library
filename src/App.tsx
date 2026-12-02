@@ -208,7 +208,7 @@ export default function App() {
       {!online && <p className="notice" role="status">{cloudMode?'Offline. Keep this tab open to retain unsaved edits.':'Offline'}</p>}
     </header>
 
-    {cloudMode&&<BulkMetadata snapshot={snapshot} disabled={busy||saveConflict||needsLogin||!online} onRunning={setEnriching} review={entry=>{setShowArchived(false);choose(entry);}} checkpoint={async next=>{
+    {cloudMode&&<BulkMetadata reference={reference} snapshot={snapshot} disabled={busy||saveConflict||needsLogin||!online} onRunning={setEnriching} review={entry=>{setShowArchived(false);choose(entry);}} checkpoint={async next=>{
       try {
         const saved=await repository.save(next.revision,next);
         setSnapshot(saved);setDirty(false);setMessage('Saved to private cloud.');return saved;

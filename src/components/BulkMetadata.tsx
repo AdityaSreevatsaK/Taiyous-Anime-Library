@@ -7,12 +7,13 @@ import type { AnimeEntry } from '../domain/types';
 
 type Props = {
   snapshot: LibrarySnapshot;
+  reference?: Awaited<ReturnType<typeof loadReference>>;
   disabled: boolean;
   onRunning: (running:boolean)=>void;
   checkpoint: (next:LibrarySnapshot)=>Promise<LibrarySnapshot>;
   review: (entry:AnimeEntry)=>void;
 };
-export function BulkMetadata({snapshot,disabled,onRunning,checkpoint,review}:Props){
+export function BulkMetadata({snapshot,reference:loadedReference,disabled,onRunning,checkpoint,review}:Props){
   const [running,setRunning]=useState(false);
   const [notice,setNotice]=useState('');
   const controller=useRef<AbortController|null>(null);
@@ -22,7 +23,7 @@ export function BulkMetadata({snapshot,disabled,onRunning,checkpoint,review}:Pro
   const queue=active.filter(entry=>entry.needsMetadataReview);
   const missing=active.filter(entry=>!safePoster(entry.artwork?.url));
   const coverTargets=missing.filter(entry=>(!entry.artwork||entry.artwork.source==='TVmaze')&&
-    (entry.reference202627!==undefined||entry.metadataSources?.length));
+    (entry.metadataSources?.length||(entry.reference202627!==undefined&&loadedReference?.records[entry.reference202627]?.format==='TV')));
   async function run(coverOnly=false){
     if(controller.current||disabled)return;
     const ac=new AbortController();

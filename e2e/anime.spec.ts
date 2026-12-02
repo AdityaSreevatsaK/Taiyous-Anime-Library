@@ -347,5 +347,6 @@ test('missing cover recovery uses the selected TV reference and saves only eligi
   await page.getByLabel('Cover artwork').selectOption('missing');
   await expect(page.getByRole('button',{name:/Open Fictional Film/})).toBeVisible();
   await expect(page.getByRole('button',{name:/Open Harbour notes/})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Find missing covers'})).toHaveCount(0);
   expect(writes).toBe(1);expect(queries).toBe(1);
 });
