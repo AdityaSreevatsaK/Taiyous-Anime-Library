@@ -202,7 +202,7 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
 .poster-2 { background: #8b6141 url('/art/landscape-2.webp') center / cover; }
 .poster-1::before,.poster-2::before { display:none; }
 .masthead { position:relative; isolation:isolate; overflow:hidden; border:1px solid #384653; border-radius:16px; background:#162439; padding:clamp(18px,2.8vw,40px); }
-.masthead::before { content:''; position:absolute; z-index:-1; inset:0; background:linear-gradient(90deg,#122035 16%,#152239e6 42%,#10203333 85%),url('/art/landscape-0.webp') right 39% / 65% auto no-repeat; }
+.masthead::before { content:''; position:absolute; z-index:-1; inset:0 0 0 auto; width:min(65%,375px); background:linear-gradient(90deg,#162439,transparent 55%),url('/art/landscape-0.webp') center 39% / 100% auto no-repeat; }
 .demo-pill { background:#111d2de6; }
 .headline h1 { font-weight:500; }
 .demo-access { margin-bottom:0; }

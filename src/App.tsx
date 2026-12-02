@@ -155,8 +155,22 @@ export default function App() {
     return ()=>window.removeEventListener('pageshow',restore);
   },[]);
   const hasReference=cloudMode&&allEntries.some(a=>a.reference202627!==undefined);
+  const [metadataOpen,setMetadataOpen]=useState(false);
+  const [scores,setScores]=useState<Array<number|null>>([]);
+  useEffect(()=>{
+    if(!hasReference)return;
+    const controller=new AbortController();
+    fetch('/reference/scores-2026-27.json.gz',{signal:controller.signal})
+      .then(async response=>{
+        if(!response.ok||!response.body)return;
+        const values=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+        if(!controller.signal.aborted&&Array.isArray(values)&&values.every(v=>v===null||typeof v==='number'))setScores(values);
+      }).catch(()=>{});
+    return ()=>controller.abort();
+  },[hasReference]);
+  const needIndex=hasReference&&(metadataOpen||detailOpen||Boolean(query.trim()));
   const [reference,setReference]=useState<Awaited<ReturnType<typeof loadReference>>>();
-  useEffect(()=>{let active=true;if(hasReference)loadReference().then(index=>{if(active)setReference(index);}).catch(()=>{});return ()=>{active=false;};},[hasReference]);
+  useEffect(()=>{let active=true;if(needIndex)loadReference().then(index=>{if(active)setReference(index);}).catch(()=>{});return ()=>{active=false;};},[needIndex]);
   const searchable=useMemo(()=>allEntries.map(entry=>{
     const row=entry.reference202627===undefined?undefined:reference?.records[entry.reference202627];
     return {...entry,aliases:[...entry.aliases,...(row?.aliases??[]),...(row?.studios??[])],releaseYear:entry.releaseYear??row?.year};
@@ -208,7 +222,7 @@ export default function App() {
       {!online && <p className="notice" role="status">{cloudMode?'Offline. Keep this tab open to retain unsaved edits.':'Offline'}</p>}
     </header>
 
-    {cloudMode&&<BulkMetadata reference={reference} snapshot={snapshot} disabled={busy||saveConflict||needsLogin||!online} onRunning={setEnriching} review={entry=>{setShowArchived(false);choose(entry);}} checkpoint={async next=>{
+    {cloudMode&&<BulkMetadata onOpen={setMetadataOpen} reference={reference} snapshot={snapshot} disabled={busy||saveConflict||needsLogin||!online} onRunning={setEnriching} review={entry=>{setShowArchived(false);choose(entry);}} checkpoint={async next=>{
       try {
         const saved=await repository.save(next.revision,next);
         setSnapshot(saved);setDirty(false);setMessage('Saved to private cloud.');return saved;
@@ -287,7 +301,7 @@ export default function App() {
             const state = progressFor(progress, item);
             const row=item.reference202627===undefined?undefined:reference?.records[item.reference202627];
             const posterTheme=item.id==='anime:azure-archive'?0:item.id==='anime:clockwork-garden'?1:item.id==='anime:amber-journey'?2:Array.from(item.title).reduce((sum,c)=>sum+c.charCodeAt(0),0)%3;
-            const providerScore=item.metadataSources?.at(-1)?.communityRating??row?.score;
+            const providerScore=item.metadataSources?.at(-1)?.communityRating??row?.score??(item.reference202627===undefined?undefined:scores[item.reference202627]??undefined);
 
             return <li key={item.id}>
               <button type="button" className="series-card"
