@@ -15,7 +15,7 @@ export function normaliseTvmazeResults(value:unknown):MetadataCandidate[]{
     seen.add(s.id);
     const year=typeof s.premiered==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s.premiered)?Number(s.premiered.slice(0,4)):undefined;
     const genres=Array.isArray(s.genres)?[...new Set(s.genres.filter((g):g is string=>typeof g==='string'&&!!g.trim()&&g.length<=100))].slice(0,20):[];
-    results.push({externalId:s.id,title:s.name,releaseYear:year!==undefined&&year>=1800&&year<=2200?year:undefined,genres,language:typeof s.language==='string'&&s.language.length<=80?s.language:undefined,communityRating:score(object(s.rating)?.average),poster:safePoster(object(s.image)?.medium)});
+    results.push({externalId:s.id,title:s.name,releaseYear:year!==undefined&&year>=1800&&year<=2200?year:undefined,genres,language:typeof s.language==='string'&&s.language.length<=80?s.language:undefined,communityRating:score(object(s.rating)?.average),poster:safePoster(object(s.image)?.medium)??safePoster(object(s.image)?.original)});
     if(results.length>=10)break;
   }
   return results;
@@ -53,7 +53,9 @@ export function applyMetadata(snapshot:LibrarySnapshot,animeId:string,candidate:
   const poster=safePoster(candidate.poster);
   return decodeLibrary({...snapshot,entries:snapshot.entries.map(a=>a.id!==animeId?a:{
     ...a,needsMetadataReview:undefined,synopsis:a.synopsis||candidate.synopsis||'',releaseYear:a.releaseYear??candidate.releaseYear,genres:a.genres.length?a.genres:candidate.genres,
-    artwork:(a.artwork?.source==='TVmaze'&&poster?undefined:a.artwork)??(poster?{url:poster,source:'TVmaze',licence:'Provider-hosted artwork; direct link',attribution:sourceUrl(candidate.externalId)}:undefined),
+    artwork:a.artwork&&a.artwork.source!=='TVmaze'?a.artwork:
+      poster?{url:poster,source:'TVmaze',licence:'Provider-hosted artwork; direct link',attribution:sourceUrl(candidate.externalId)}:
+      a.artwork?.attribution===sourceUrl(candidate.externalId)?a.artwork:undefined,
     metadataSources:[{...a.metadataSources?.find(s=>s.externalId===candidate.externalId),provider:'tvmaze',externalId:candidate.externalId,retrievedAt:now,...(candidate.communityRating!==undefined?{communityRating:candidate.communityRating}:{}),...(candidate.listedEpisodeCount!==undefined?{listedEpisodeCount:candidate.listedEpisodeCount,seasonCounts:candidate.seasonCounts}:{})}]
   })});
 }

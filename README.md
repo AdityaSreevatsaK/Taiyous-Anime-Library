@@ -33,3 +33,5 @@ No private cloud credentials are required for local tests. The pinned dependency
 The first build or development-server start downloads a pinned public reference release using curl. For offline builds set ANIME_REFERENCE_FILE to a previously downloaded copy of the exact release JSON. The script verifies its checksum. Private snapshot size is limited to 1.5 MB.
 
 In **Review uncertain matches**, use **Recheck unresolved titles** to apply newly resolvable reference links. The matcher recognises explicit format labels such as `(Movie)`. Spelling suggestions require a manual selection, with format, year, episode count and studio shown where available.
+
+**Cover artwork.** Enrich library metadata shows how many active titles have linked covers. Use **Find missing covers** to revisit titles with an existing provider or anime reference. TVmaze supplies TV artwork when a reliable match exists. Each successful lookup is saved. Use **Filters and sorting → Cover artwork → Missing cover** to browse the remaining titles. Confirming a manual TVmaze match previews its artwork first.
