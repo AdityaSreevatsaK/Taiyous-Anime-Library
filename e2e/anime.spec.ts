@@ -310,3 +310,43 @@ test('recheck resolves a qualified film without changing its journal or querying
   await expect(page.getByText('1 reference match saved.')).toBeVisible();
   expect(writes).toBe(1);expect(providerCalls).toBe(0);
 });
+
+test('missing cover recovery uses the selected TV reference and saves only eligible records',async({page})=>{
+  const {gzipSync}=await import('node:zlib');
+  const poster='https://static.tvmaze.com/uploads/images/medium_portrait/1/55.jpg';
+  const entries=['Harbour notes','Fictional Film'].map((title,id)=>({
+    kind:'anime',id:String(id),title,reference202627:id,needsMetadataReview:false,
+    aliases:[],genres:[],synopsis:'',seasons:[]
+  }));
+  const progress=[{animeId:'0',status:'completed',updatedAt:'today',tags:[],collectionIds:[],watchedEpisodeIds:[],rating:8}];
+  const saved={schemaVersion:1,mediaKind:'anime',revision:3,entries,progress,seasonAnnotations:[],collections:[]};
+  let writes=0,queries=0;
+  await page.route('**/api/library',async r=>{
+    if(r.request().method()==='PUT'){
+      const draft=r.request().postDataJSON();
+      expect(draft.revision).toBe(3);expect(draft.progress).toEqual(progress);
+      expect(draft.entries[1]).toEqual(entries[1]);
+      expect(draft.entries[0]).toMatchObject({...entries[0],artwork:{url:poster}});
+      Object.assign(saved,draft,{revision:4});writes++;
+    }
+    await r.fulfill({json:saved});
+  });
+  const records=['TV','MOVIE'].map((format,id)=>({id,format,title:id?'Fictional Film':'Silver Harbour',year:2010,studios:[],aliases:[],related:[]}));
+  await page.route('**/reference/*.gz',r=>r.fulfill({body:gzipSync(JSON.stringify(records))}));
+  const hit={externalId:31,title:'Silver Harbour',releaseYear:2010,language:'Japanese',genres:['Fantasy'],poster};
+  await page.route('**/api/metadata/search',async r=>{
+    expect(r.request().postDataJSON().query).toBe('Silver Harbour');queries++;await r.fulfill({json:{results:[hit]}});
+  });
+  await page.route('**/api/metadata/detail',r=>r.fulfill({json:{result:{...hit,listedEpisodeCount:12}}}));
+  await page.route(poster,r=>r.fulfill({status:404}));
+  await page.goto('/?private=1');
+  await page.getByText('Enrich library metadata',{exact:true}).click();
+  await page.getByRole('button',{name:'Find missing covers'}).click();
+  await expect(page.getByText('1 of 2 active titles have a linked cover.')).toBeVisible();
+  await page.getByText('Filters and sorting').click();
+  await page.getByLabel('Cover artwork').selectOption('missing');
+  await expect(page.getByRole('button',{name:/Open Fictional Film/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Open Harbour notes/})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Find missing covers'})).toHaveCount(0);
+  expect(writes).toBe(1);expect(queries).toBe(1);
+});

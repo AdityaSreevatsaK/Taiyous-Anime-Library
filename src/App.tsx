@@ -35,6 +35,7 @@ function progressFor(state: Record<string, AnimeProgress>, entry: AnimeEntry): A
 }
 
 export default function App() {
+  const [coverFilter,setCoverFilter]=useState('all');
   const [view,setView] = useState<'grid'|'list'>('grid');
   const [detailOpen,setDetailOpen] = useState(false);
   const [online,setOnline] = useState(navigator.onLine);
@@ -162,6 +163,7 @@ export default function App() {
   }),[allEntries,reference]);
   const searchIds=useMemo(()=>new Set(searchCatalogue(searchable,query).map(a=>a.id)),[query,searchable]);
   const matches = catalogue.filter(a=>searchIds.has(a.id)).filter(item =>
+    (coverFilter==='all'||Boolean(safePoster(item.artwork?.url))===(coverFilter==='linked')) &&
     (statusFilter === 'all' || progressFor(progress, item).status === statusFilter) &&
     (genreFilter === 'all' || item.genres.includes(genreFilter)) &&
     (!collectionFilter || progressFor(progress,item).collectionIds.includes(collectionFilter)) &&
@@ -206,7 +208,7 @@ export default function App() {
       {!online && <p className="notice" role="status">{cloudMode?'Offline. Keep this tab open to retain unsaved edits.':'Offline'}</p>}
     </header>
 
-    {cloudMode&&<BulkMetadata snapshot={snapshot} disabled={busy||saveConflict||needsLogin||!online} onRunning={setEnriching} review={entry=>{setShowArchived(false);choose(entry);}} checkpoint={async next=>{
+    {cloudMode&&<BulkMetadata reference={reference} snapshot={snapshot} disabled={busy||saveConflict||needsLogin||!online} onRunning={setEnriching} review={entry=>{setShowArchived(false);choose(entry);}} checkpoint={async next=>{
       try {
         const saved=await repository.save(next.revision,next);
         setSnapshot(saved);setDirty(false);setMessage('Saved to private cloud.');return saved;
@@ -266,6 +268,7 @@ export default function App() {
               {statuses.map(status => <option value={status} key={status}>{status[0]!.toUpperCase() + status.slice(1)}</option>)}
             </select>
           </label>
+          {cloudMode&&<label>Cover artwork<select value={coverFilter} onChange={e=>setCoverFilter(e.target.value)}><option value="all">All artwork</option><option value="linked">Linked cover</option><option value="missing">Missing cover</option></select></label>}
           <label>Genre
             <select value={genreFilter} onChange={event => setGenreFilter(event.target.value)}>
               <option value="all">All genres</option>
@@ -290,7 +293,7 @@ export default function App() {
               <button type="button" className="series-card"
                 aria-label={'Open '+item.title+' · '+labelStatus(state.status)+(state.favourite?' · Favourite':'')+(state.rating?' · My rating '+state.rating:'')+(providerScore!==undefined?' · Community '+providerScore:'')} onClick={event => {lastCard.current=event.currentTarget;choose(item);}}>
                 <span aria-hidden="true" className={'poster poster-' + posterTheme}>
-                  {cloudMode&&safePoster(item.artwork?.url)?<img className="cover-image" src={safePoster(item.artwork?.url)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>e.currentTarget.hidden=true}/>:null}
+                  {cloudMode&&safePoster(item.artwork?.url)?<img key={item.artwork?.url} className="cover-image" src={safePoster(item.artwork?.url)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>e.currentTarget.hidden=true}/>:null}
                 </span>
                 <span className="series-copy">
                   <span className="series-title">{item.title}</span>
@@ -312,7 +315,7 @@ export default function App() {
           <div className="detail-top">
             <p className="eyebrow">SERIES JOURNAL</p>
             <h2 tabIndex={-1} id="detail-heading">{selected.title}</h2>
-            {cloudMode&&safePoster(selected.artwork?.url)&&<img className="detail-cover" src={safePoster(selected.artwork?.url)} alt={selected.title+' cover'} referrerPolicy="no-referrer" onError={e=>e.currentTarget.hidden=true}/>}
+            {cloudMode&&safePoster(selected.artwork?.url)&&<img key={selected.artwork?.url} className="detail-cover" src={safePoster(selected.artwork?.url)} alt={selected.title+' cover'} referrerPolicy="no-referrer" onError={e=>e.currentTarget.hidden=true}/>}
             {selected.metadataSources?.at(-1)&&<p className="season-note"><a href={sourceUrl(selected.metadataSources.at(-1)!.externalId)} target="_blank" rel="noreferrer">TVmaze</a> · {selected.metadataSources.at(-1)!.communityRating??'Unrated'} community score · {selected.metadataSources.at(-1)!.listedEpisodeCount??'Unknown'} listed episodes (not watched)</p>}
             {selected.metadataSources?.at(-1)?.seasonCounts?.map(s=><p className="season-note" key={s.season}>Provider season {s.season}: {s.episodes} listed episodes</p>)}
             <p className="aliases">{selected.aliases.join(' · ')}</p>

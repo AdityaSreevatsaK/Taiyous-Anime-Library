@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadReference } from '../domain/animeReference';
-import { applyMetadata, exactCandidate } from '../domain/metadata';
+import { applyMetadata, exactCandidate, safePoster } from '../domain/metadata';
 import { detailMetadata, searchMetadata } from '../domain/metadataClient';
 import type { LibrarySnapshot } from '../domain/library';
 import type { AnimeEntry } from '../domain/types';
 
 type Props = {
   snapshot: LibrarySnapshot;
+  reference?: Awaited<ReturnType<typeof loadReference>>;
   disabled: boolean;
   onRunning: (running:boolean)=>void;
   checkpoint: (next:LibrarySnapshot)=>Promise<LibrarySnapshot>;
   review: (entry:AnimeEntry)=>void;
 };
-export function BulkMetadata({snapshot,disabled,onRunning,checkpoint,review}:Props){
+export function BulkMetadata({snapshot,reference:loadedReference,disabled,onRunning,checkpoint,review}:Props){
   const [running,setRunning]=useState(false);
   const [notice,setNotice]=useState('');
   const controller=useRef<AbortController|null>(null);
@@ -20,38 +21,52 @@ export function BulkMetadata({snapshot,disabled,onRunning,checkpoint,review}:Pro
   const active=snapshot.entries.filter(entry=>!snapshot.archivedAnimeIds?.includes(entry.id));
   const pending=active.filter(entry=>entry.needsMetadataReview===undefined&&entry.reference202627===undefined);
   const queue=active.filter(entry=>entry.needsMetadataReview);
-  async function run(){
+  const missing=active.filter(entry=>!safePoster(entry.artwork?.url));
+  const coverTargets=missing.filter(entry=>(!entry.artwork||entry.artwork.source==='TVmaze')&&
+    (entry.metadataSources?.length||(entry.reference202627!==undefined&&loadedReference?.records[entry.reference202627]?.format==='TV')));
+  async function run(coverOnly=false){
     if(controller.current||disabled)return;
     const ac=new AbortController();
     controller.current=ac;setRunning(true);onRunning(true);
     let latest=snapshot;
     try {
       const reference=await loadReference();
-      for(const entry of pending){
+      let added=0;
+      const targets=coverOnly?coverTargets:pending;
+      for(const [index,entry] of targets.entries()){
         ac.signal.throwIfAborted();
-        setNotice('Looking up '+entry.title+'…');
+        setNotice('Looking up '+(index+1)+' of '+targets.length+' · '+entry.title+'…');
         const known=[entry.title,...entry.aliases];
         const options=reference.lookup(known,entry.releaseYear);
-        const match=options.length===1?options[0]:undefined;
-        const titles=[...new Set([...known,...(match?[match.title,...match.aliases]:[])])].filter(s=>s.length<=200).slice(0,4);
+        const match=entry.reference202627!==undefined?reference.records[entry.reference202627]:options.length===1?options[0]:undefined;
+        if(coverOnly&&!entry.metadataSources?.length&&match?.format!=='TV')continue;
+        const titles=[...new Set([...(match?[match.title]:[]),...known,...(match?.aliases??[])])].filter(s=>s.length<=200).slice(0,4);
         let providerId=entry.metadataSources?.at(-1)?.externalId;
         for(const title of titles){
           if(providerId||(match&&match.format!=='TV'))break;
           const matches=await searchMetadata(title,ac.signal);
-          const candidate=exactCandidate(titles,matches.filter(m=>!entry.releaseYear||!m.releaseYear||entry.releaseYear===m.releaseYear));
+          const year=entry.releaseYear??match?.year;
+          const candidate=exactCandidate([...titles,...(match?.aliases??[])],matches.filter(m=>!year||!m.releaseYear||year===m.releaseYear));
           if(candidate)providerId=candidate.externalId;
           if(matches.length>1&&!candidate)break;
         }
         const taken=latest.entries.some(other=>other.id!==entry.id&&other.metadataSources?.some(source=>source.externalId===providerId));
-        const next=providerId&&!taken
-          ?applyMetadata(latest,entry.id,await detailMetadata(providerId,ac.signal),new Date().toISOString())
+        const detail=providerId&&!taken?await detailMetadata(providerId,ac.signal):undefined;
+        if(coverOnly&&!safePoster(detail?.poster))continue;
+        const next=detail
+          ?applyMetadata(latest,entry.id,detail,new Date().toISOString())
           :{...latest,entries:latest.entries.map(a=>a.id===entry.id?{...a,needsMetadataReview:true}:a)};
         ac.signal.throwIfAborted();
-        latest=await checkpoint({...next,entries:next.entries.map(a=>a.id!==entry.id?a:{
-          ...a,reference202627:match?.id,needsMetadataReview:!match||(!providerId&&match.format==='TV')||taken||false
-        })});
+        const updated=next.entries.map(a=>{
+          if(a.id!==entry.id)return a;
+          if(coverOnly)return {...entry,artwork:a.artwork,metadataSources:a.metadataSources,
+            needsMetadataReview:entry.reference202627!==undefined?false:entry.needsMetadataReview};
+          return {...a,reference202627:match?.id,needsMetadataReview:!match||(!providerId&&match.format==='TV')||taken};
+        });
+        latest=await checkpoint({...next,entries:updated});
+        if(coverOnly)added++;
       }
-      setNotice('Library enrichment complete.');
+      setNotice(coverOnly?'Cover lookup complete. Added '+added+' of '+targets.length+'.':'Library enrichment complete.');
     } catch(error){
       setNotice(ac.signal.aborted?'Paused. Completed titles are saved.':error instanceof Error?error.message:'Lookup interrupted.');
     } finally {
@@ -84,6 +99,8 @@ export function BulkMetadata({snapshot,disabled,onRunning,checkpoint,review}:Pro
     <p>Search TVmaze using titles and aliases. Each result is saved to your private journal. Keep this tab open during lookup.</p>
     <p>{active.length-pending.length} of {active.length} processed · {queue.length} to review</p>
     {running?<button onClick={()=>controller.current?.abort()}>Pause enrichment</button>:<button disabled={disabled||!pending.length} onClick={()=>void run()}>Enrich remaining library ({pending.length})</button>}
+    <p>{active.length-missing.length} of {active.length} active titles have a linked cover.</p>
+    {coverTargets.length>0&&!running&&<button disabled={disabled} onClick={()=>void run(true)}>Find missing covers</button>}
     <span role="status">{notice}</span>
     {queue.length>0&&<details><summary>Review uncertain matches</summary>{queue.some(e=>e.reference202627===undefined)&&<button disabled={running||disabled} onClick={()=>void recheck()}>Recheck unresolved titles</button>}<ul>{queue.map(entry=><li key={entry.id}><button disabled={running||disabled} onClick={()=>review(entry)}>{entry.title}</button></li>)}</ul></details>}
   </details>;
