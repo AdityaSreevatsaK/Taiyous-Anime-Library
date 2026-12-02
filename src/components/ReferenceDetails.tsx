@@ -1,5 +1,5 @@
-import {useEffect,useState} from 'react';
-import {loadReference,type ReferenceRecord} from '../domain/animeReference';
+import {useDeferredValue,useEffect,useMemo,useState} from 'react';
+import {loadReference} from '../domain/animeReference';
 import {detailMetadata} from '../domain/metadataClient';
 import type {MetadataCandidate} from '../domain/metadata';
 import type {AnimeEntry} from '../domain/types';
@@ -12,15 +12,16 @@ export function ReferenceDetails({entry,link,finishReview}:{entry:AnimeEntry;lin
   const [loading,setLoading]=useState(false);
   useEffect(()=>{let active=true;loadReference().then(i=>{if(active)setIndex(i);}).catch(e=>{if(active)setNotice(String(e));});return ()=>{active=false;};},[]);
   const record=entry.reference202627!==undefined?index?.records[entry.reference202627]:undefined;
-  const results=query.trim()&&index?index.lookup([query]):[];
-  const candidates:ReferenceRecord[]=results.length?results:query.trim().length>2&&index?index.records.filter(r=>r.title.toLowerCase().includes(query.trim().toLowerCase())||r.aliases.some(a=>a.toLowerCase().includes(query.trim().toLowerCase()))).slice(0,12):[];
+  const [open,setOpen]=useState(entry.needsMetadataReview===true);
+  const deferredQuery=useDeferredValue(query);
+  const candidates=useMemo(()=>open&&index?index.suggest(deferredQuery):[],[open,index,deferredQuery]);
   const source=entry.metadataSources?.at(-1);
   return <section className="metadata-panel"><h3>Anime reference</h3>
     {record&&<><p>{[record.format,record.year,record.episodes?record.episodes+' episodes':null,record.score?'Community '+record.score+'/10':null,...record.studios].filter(Boolean).join(' · ')}</p>
       {record.related.length>0&&<details><summary>Related titles ({record.related.length})</summary><ul>{record.related.map(id=>{const r=index!.records[id]!;return <li key={id}>{r.title} · {r.format} {r.year}</li>;})}</ul></details>}</>}
-    <details open={entry.needsMetadataReview||undefined}><summary>{record?'Change reference match':'Find reference match'}</summary>
+    <details open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>{record?'Change reference match':'Find reference match'}</summary>
       <label>Title or alternative name <input value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      <ul className="metadata-results">{candidates.slice(0,12).map(r=><li key={r.id}><span>{r.title} · {r.format} {r.year}</span><button onClick={()=>link(r.id)}>Use match</button></li>)}</ul>
+      <ul className="metadata-results">{candidates.map(r=><li key={r.id}><span>{r.title} · {[r.format,r.year,r.episodes?r.episodes+' episodes':null,r.studios.join(', ')].filter(Boolean).join(' · ')}</span><button onClick={()=>link(r.id)}>Use match</button></li>)}</ul>
       {index&&!candidates.length&&<p>No matches. Try another title.</p>}</details>
     {entry.needsMetadataReview&&<button onClick={finishReview}>Finish review with current metadata</button>}
     {source&&<details><summary>Provider episode guide</summary><button disabled={loading} onClick={async()=>{setLoading(true);try{setGuide((await detailMetadata(source.externalId)).episodeGuide);setNotice('');}catch(e){setNotice(String(e));}finally{setLoading(false);}}}>{loading?'Loading…':'Load episode titles and dates'}</button>

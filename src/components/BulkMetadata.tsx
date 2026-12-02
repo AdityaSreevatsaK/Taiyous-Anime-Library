@@ -58,11 +58,33 @@ export function BulkMetadata({snapshot,disabled,onRunning,checkpoint,review}:Pro
       controller.current=null;setRunning(false);onRunning(false);
     }
   }
+  async function recheck(){
+    if(controller.current||disabled)return;
+    const ac=new AbortController();
+    controller.current=ac;setRunning(true);onRunning(true);
+    try {
+      const reference=await loadReference();
+      ac.signal.throwIfAborted();
+      const unresolved=new Set(queue.filter(e=>e.reference202627===undefined).map(e=>e.id));
+      let linked=0;
+      const entries=snapshot.entries.map(entry=>{
+        if(!unresolved.has(entry.id))return entry;
+        const options=reference.lookup([entry.title,...entry.aliases],entry.releaseYear);
+        if(options.length!==1)return entry;
+        const match=options[0]!;
+        linked++;
+        return {...entry,reference202627:match.id,needsMetadataReview:match.format==='TV'&&!entry.metadataSources?.length};
+      });
+      if(linked)await checkpoint({...snapshot,entries});
+      setNotice(linked?linked+(linked===1?' reference match saved.':' reference matches saved.'):'No new unique reference matches.');
+    }catch(error){setNotice(ac.signal.aborted?'Recheck paused.':error instanceof Error?error.message:'Recheck interrupted.');}
+    finally{controller.current=null;setRunning(false);onRunning(false);}
+  }
   return <details className="metadata-panel"><summary>Enrich library metadata{queue.length?' · '+queue.length+' to review':''}</summary>
     <p>Search TVmaze using titles and aliases. Each result is saved to your private journal. Keep this tab open during lookup.</p>
     <p>{active.length-pending.length} of {active.length} processed · {queue.length} to review</p>
     {running?<button onClick={()=>controller.current?.abort()}>Pause enrichment</button>:<button disabled={disabled||!pending.length} onClick={()=>void run()}>Enrich remaining library ({pending.length})</button>}
     <span role="status">{notice}</span>
-    {queue.length>0&&<details><summary>Review uncertain matches</summary><ul>{queue.map(entry=><li key={entry.id}><button disabled={running||disabled} onClick={()=>review(entry)}>{entry.title}</button></li>)}</ul></details>}
+    {queue.length>0&&<details><summary>Review uncertain matches</summary>{queue.some(e=>e.reference202627===undefined)&&<button disabled={running||disabled} onClick={()=>void recheck()}>Recheck unresolved titles</button>}<ul>{queue.map(entry=><li key={entry.id}><button disabled={running||disabled} onClick={()=>review(entry)}>{entry.title}</button></li>)}</ul></details>}
   </details>;
 }
