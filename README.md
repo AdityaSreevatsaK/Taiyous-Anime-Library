@@ -31,3 +31,5 @@ npm run dev
 No private cloud credentials are required for local tests. The pinned dependency lockfile was generated on an actual Node 22 GitHub Actions runner. Tests cover the domain, SQL migration semantics, mocked authentication/storage and browser behaviour; they do not replace live staging tests.
 
 The first build or development-server start downloads a pinned public reference release using curl. For offline builds set ANIME_REFERENCE_FILE to a previously downloaded copy of the exact release JSON. The script verifies its checksum. Private snapshot size is limited to 1.5 MB.
+
+In **Review uncertain matches**, use **Recheck unresolved titles** to apply newly resolvable reference links. The matcher recognises explicit format labels such as `(Movie)`. Spelling suggestions require a manual selection, with format, year, episode count and studio shown where available.

@@ -284,3 +284,29 @@ test('enrichment saves each match, resumes after a pause and keeps uncertain tit
   expect(firstLookups).toBe(2);
   expect(saved.progress[0]).toMatchObject({status:'completed',rating:9,watchedEpisodeIds:[]});
 });
+
+test('recheck resolves a qualified film without changing its journal or querying TVmaze',async({page})=>{
+  const {gzipSync}=await import('node:zlib');
+  const entry={kind:'anime',id:'film',title:'Copper Sea (Movie)',needsMetadataReview:true,aliases:[],genres:[],synopsis:'',seasons:[]};
+  const journal={animeId:'film',status:'completed',updatedAt:'today',watchedEpisodeIds:[],tags:[],collectionIds:[],rating:8};
+  const saved={schemaVersion:1,mediaKind:'anime',revision:3,entries:[entry],progress:[journal],collections:[],seasonAnnotations:[]};
+  let writes=0,providerCalls=0;
+  await page.route('**/api/metadata/**',r=>{providerCalls++;return r.abort();});
+  await page.route('**/api/library',async r=>{
+    if(r.request().method()==='PUT'){
+      const draft=r.request().postDataJSON();
+      expect(draft.revision).toBe(3);expect(draft.progress).toEqual([journal]);
+      expect(draft.entries[0]).toMatchObject({reference202627:1,needsMetadataReview:false});
+      Object.assign(saved,draft,{revision:4});writes++;
+    }
+    await r.fulfill({json:saved});
+  });
+  const records=['TV','MOVIE'].map((format,id)=>({id,format,title:'Copper Sea',studios:[],aliases:[],related:[]}));
+  await page.route('**/reference/*.gz',r=>r.fulfill({body:gzipSync(JSON.stringify(records))}));
+  await page.goto('/?private=1');
+  await page.getByText(/Enrich library metadata/).click();
+  await page.getByText('Review uncertain matches').click();
+  await page.getByRole('button',{name:'Recheck unresolved titles'}).click();
+  await expect(page.getByText('1 reference match saved.')).toBeVisible();
+  expect(writes).toBe(1);expect(providerCalls).toBe(0);
+});
