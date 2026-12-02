@@ -2,26 +2,17 @@
 
 A standalone React + TypeScript personal anime journal, with franchise-based season and episode tracking. Video storage, acquisition and playback remain out of scope.
 
-## Current implementation
+## Using the library
 
-- Add and rename anime, group seasons and films, explicitly track episodes, specials, OVAs and re-releases.
-- Personal ratings, independent season ratings/status, notes, tags, collections, archive and restore.
-- Search, filters, sorting, favourite views, detailed viewing/runtime counts and nested collection management.
-- Edit season/episode metadata, generate missing numbered placeholders without assuming viewing history, and recover unsaved drafts after revision conflicts.
-- Excel (.xlsx) and CSV worksheet/column mapping, validated previews and explicit season grouping. JSON backups retain stable identities and annotations.
-- Revision-guarded local IndexedDB and authenticated Cloudflare D1 repository adapters.
-- Hugging Face OAuth with owner-subject verification, one-time state and PKCE, hashed revocable sessions, same-origin mutation checks and database-backed application rate limiting.
-- Optional owner-initiated TVmaze metadata lookup, confirmed matches and attribution. No external artwork is automatically imported.
+Open the [private journal](https://taiyous-anime-library.pages.dev/?private=1) and sign in with Hugging Face. Browse posters, switch to List, or open a title to edit personal notes, favourites, ratings and episode progress. Changes save automatically to D1 after a short pause. Save library writes immediately. The public landing page uses fictional records.
 
-## Modes and deployment
+Import the personal workbook through Import / restore. Preview every worksheet, resolve conflicting duplicate values and import. Backups retain the journal and its stable identities.
 
-The public Cloudflare Pages demonstration at https://taiyous-anime-library.pages.dev/ remains synthetic and in memory. The new branch is not a live private service until explicitly deployed and configured.
+Open **Enrich library metadata** and select **Enrich remaining library**. Keep the tab open, or pause and resume later. Each outcome is saved. Use the review queue for uncertain titles. Individual records support provider remapping, reference links, studio and related-title discovery and an on-demand episode guide. Source coverage varies.
 
-- Local development: `/?local=1` on localhost opens an empty, isolated IndexedDB journal. Explicit saves persist on that device only.
-- Private mode: `/?private=1` requires a fully configured authenticated same-origin API. It fails closed when configuration or authorisation is absent. Never use real viewing history in the public demo.
-- Production builds are connected to GitHub master through Cloudflare Pages Git integration. GitHub Actions runs independent quality gates; merges may trigger deployment. Do not merge/deploy without owner approval when production changes are involved.
+Local development mode at `/?local=1` on localhost uses IndexedDB. The production branch is `master`. Cloudflare deploys merges after the owner-authorised release checks.
 
-Read [private setup](docs/PRIVATE_SETUP.md), [data contracts](docs/DATA_CONTRACTS.md), [security](docs/SECURITY.md), [ADR-008](docs/adr/008-personal-tracker-foundation.md) and [testing](docs/TESTING.md).
+Read [private setup](docs/PRIVATE_SETUP.md), [the enrichment decision](docs/adr/010-catalogue-enrichment.md) and [the roadmap](docs/ROADMAP.md).
 
 ## Local development
 
@@ -39,6 +30,4 @@ npm run dev
 
 No private cloud credentials are required for local tests. The pinned dependency lockfile was generated on an actual Node 22 GitHub Actions runner. Tests cover the domain, SQL migration semantics, mocked authentication/storage and browser behaviour; they do not replace live staging tests.
 
-## Release constraints
-
-Dedicated D1 and Hugging Face OAuth configuration, actual integration and recovery verification, rate limiting, accessibility and deployment approval remain outstanding. The personal data snapshot limit is 1.5 MB initially. Broader anime metadata/cover art, advanced collection management and lawful optional viewing links are future refinements. No secrets or private user data in Git, previews, fixtures, logs or VITE variables. Other Taiyou repositories remain independent.
+The first build or development-server start downloads a pinned public reference release using curl. For offline builds set ANIME_REFERENCE_FILE to a previously downloaded copy of the exact release JSON. The script verifies its checksum. Private snapshot size is limited to 1.5 MB.

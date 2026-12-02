@@ -42,3 +42,6 @@ Stop a destructive operation, forced push, production data migration, deletion o
 ## First engineering milestone
 Catalogue views and explicit watchlist state transitions on in-memory fixtures. Define episode identity/numbering and canonical season mapping before storage sync.
 **Definition of done:** Tests for specials, missing episodes, season transitions, watched/unwatched toggling, and progress aggregation without marking unseen episodes watched. Run all local checks and keep the production system unaffected.
+
+## Routine release authority
+The owner authorises routine improvements, testing, PRs, merges and Cloudflare Pages deployments in this repository after quality and preview checks. Verify the production commit and public response. Seek separate consent for destructive private-data operations, new paid services or significant security changes.

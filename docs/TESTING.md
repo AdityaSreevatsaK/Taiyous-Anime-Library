@@ -37,3 +37,5 @@ Further coverage: collection reparenting and cycle rejection, favourite preserva
 
 ## Metadata enrichment increment
 Synthetic tests cover exact-match ambiguity, provider identity, episode listing counts, allowlisted artwork, rating provenance and preservation of personal progress through snapshot round trips. TVmaze requests require an authenticated owner and share the existing 12/minute rate limit. Live provider coverage, image availability and owner review remain release checks. No real personal titles in CI.
+
+Catalogue regression gates cover keyboard selection, detail navigation, responsive overflow at five widths, personal-workbook round trips and source ratings versus explicit watched episodes. The enrichment browser test simulates HTTP 429, pauses after a durable save, reloads, resumes and checks the uncertain-match queue and private rating. All journal records in these tests are synthetic.

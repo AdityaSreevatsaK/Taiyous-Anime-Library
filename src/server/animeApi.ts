@@ -131,7 +131,7 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
       const target=new URL(detail?'https://api.tvmaze.com/shows/'+String(id):'https://api.tvmaze.com/search/shows');
       if(detail)target.searchParams.set('embed','episodes');else target.searchParams.set('q',String(query).trim());
       const response=await providerFetch(target,{redirect:'manual',signal:AbortSignal.timeout(10000),headers:{Accept:'application/json','User-Agent':'Taiyous-Anime-Library/1.0'}});
-      if(response.status===429)return json(429,{error:'Metadata provider rate limit; retry later'});
+      if(response.status===429)return json(429,{error:'Metadata provider rate limit; retry later'},{'Retry-After':response.headers.get('Retry-After')??'60'});
       if(!response.ok)return json(503,{error:'Metadata unavailable'});
       const raw=await readBoundedBody(response,detail?1500000:500000);
       return json(200,detail?{result:normaliseTvmazeDetail(JSON.parse(raw),Number(id))}:{results:normaliseTvmazeResults(JSON.parse(raw))});
