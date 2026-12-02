@@ -1,3 +1,7 @@
+## Current runtime
+
+The public route serves a synthetic catalogue. The private journal uses same-origin Pages Functions, owner-verified Hugging Face OAuth and a revision-guarded D1 repository. Enrichment checkpoints and personal edits share that repository. See [ADR-010](adr/010-catalogue-enrichment.md). The following original design notes predate the private runtime.
+
 # Architecture and Ownership Boundaries
 
 ## System context

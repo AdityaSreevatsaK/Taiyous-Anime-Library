@@ -44,6 +44,8 @@ export interface AnimeEntry {
   releaseYear?: number;
   /** Optional, rights-reviewed artwork only. None in synthetic demo. */
   artwork?: { url: string; source: string; licence: string; attribution: string };
+  reference202627?: number;
+  needsMetadataReview?: boolean;
   metadataSources?: MetadataSource[];
   seasons: AnimeSeason[];
 }

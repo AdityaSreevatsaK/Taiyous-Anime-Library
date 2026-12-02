@@ -39,6 +39,7 @@ test('keyboard selection and single-episode progress never backfills the series'
 
 test('specials can be toggled independently of regular episodes', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('button',{name:/The Azure Archive/}).click();
   await page.getByText('Specials & OVAs').click();
   const ova = page.getByRole('checkbox', { name: /Night at the Lantern Festival/ });
   const regular = page.getByRole('checkbox', { name: /A Map in the Sky/ });
@@ -51,11 +52,14 @@ test('specials can be toggled independently of regular episodes', async ({ page 
 
 test('status filter, ratings and tags work with local-only demo state', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('My rating').selectOption('10');
-  await expect(page.getByLabel('My rating')).toHaveValue('10');
+  await page.getByRole('button',{name:/The Azure Archive/}).click();
+  await page.getByLabel('My rating',{exact:true}).selectOption('10');
+  await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
   await page.getByLabel('Personal tags (comma-separated)').fill('Rewatch, Favourite');
   await page.getByRole('button', { name: 'Save tags' }).click();
   await page.getByLabel('Watching status').selectOption('paused');
+  await page.getByRole('button',{name:/Back to catalogue/}).click();
+  await page.getByText('Filters and sorting').click();
   await page.getByLabel('Watch status').selectOption('paused');
   await expect(page.getByRole('button', { name: /The Azure Archive/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /The Clockwork Garden/ })).toHaveCount(0);
@@ -83,6 +87,7 @@ test('local journal creates franchises and persists an explicitly saved season r
   await page.getByRole('button',{name:'Save library',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
   await page.reload();
+  await page.getByRole('button',{name:/Local fictional example/}).click();
   await expect(page.getByRole('heading',{name:'Local fictional example'})).toBeVisible();
   await expect(page.getByLabel('First arc rating',{exact:true})).toHaveValue('8');
   await page.goto('/');
@@ -91,6 +96,7 @@ test('local journal creates franchises and persists an explicitly saved season r
 });
 test('sample CSV preview imports explicitly selected fictional rows only',async({page})=>{
   await page.goto('/');
+  await page.getByText('Library tools',{exact:true}).click();
   await page.getByRole('button',{name:'Try sample import'}).click();
   await page.getByRole('button',{name:'Load sample CSV'}).click();
   await expect(page.getByText('2 selected of 2 rows.',{exact:false})).toBeVisible();
@@ -115,6 +121,7 @@ test('private journal fails closed without configuration and offers login only a
 
 test('native XLSX import selects the intended worksheet and saves an independent local catalogue',async({page})=>{
   await page.goto('/?local=1');
+  await page.getByText('Library tools',{exact:true}).click();
   await page.getByRole('button',{name:'Import / restore'}).click();
   await page.getByLabel('Excel or CSV file').setInputFiles({name:'synthetic.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:sampleWorkbook()});
   await expect(page.getByLabel('Worksheet',{exact:true})).toBeVisible();
@@ -123,17 +130,21 @@ test('native XLSX import selects the intended worksheet and saves an independent
   await page.getByRole('button',{name:'Import selected rows'}).click();
   await expect(page.getByRole('button',{name:/Second fictional anime/})).toBeVisible();
   await expect(page.getByRole('button',{name:/First fictional anime/})).toHaveCount(0);
-  await expect(page.getByLabel('My rating')).toHaveValue('9');
+  await page.getByRole('button',{name:/Second fictional anime/}).click();
+  await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('9');
   await page.getByRole('button',{name:'Save library'}).click();
   await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
 });
 
 test('archive and restore preserve an existing fictional franchise and rating',async({page})=>{
   await page.goto('/');
+  await page.getByRole('button',{name:/The Azure Archive/}).click();
   await page.getByLabel('My rating',{exact:true}).selectOption('10');
   await page.getByRole('button',{name:'Move to archive',exact:true}).click();
   await expect(page.getByRole('button',{name:/The Azure Archive/})).toHaveCount(0);
+  await page.getByText('Library tools',{exact:true}).click();
   await page.getByRole('button',{name:'Archived (1)',exact:true}).click();
+  await page.getByRole('button',{name:/The Azure Archive/}).click();
   await expect(page.getByRole('heading',{name:'The Azure Archive'})).toBeVisible();
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
   await page.getByRole('button',{name:'Restore to library',exact:true}).click();
@@ -160,6 +171,7 @@ test('private journal uses revision-aware transport without writing local browse
   await expect(page.getByRole('status').filter({hasText:'Saved to private cloud.'})).toBeVisible();
   expect(stored.revision).toBe(1);
   await page.reload();
+  await page.getByRole('button',{name:/Cloud test franchise/}).click();
   await expect(page.getByRole('heading',{name:'Cloud test franchise',exact:true})).toBeVisible();
   await page.goto('/?local=1');
   await expect(page.getByText('Local journal · not signed in',{exact:true})).toBeVisible();
@@ -168,6 +180,7 @@ test('private journal uses revision-aware transport without writing local browse
 
 test('favourites and collection management preserve the franchise and its history',async({page})=>{
   await page.goto('/');
+  await page.getByRole('button',{name:/The Azure Archive/}).click();
   await page.getByRole('button',{name:'Add to favourites',exact:true}).click();
   await page.getByRole('button',{name:'Favourites (1)',exact:true}).click();
   await expect(page.getByRole('button',{name:/The Azure Archive/})).toBeVisible();
@@ -178,6 +191,7 @@ test('favourites and collection management preserve the franchise and its histor
   await page.getByLabel('Select collection').selectOption({label:'Regression collection'});
   await page.getByLabel('Collection name',{exact:true}).fill('Renamed collection');
   await page.getByRole('button',{name:'Save collection',exact:true}).click();
+  await page.getByRole('button',{name:/The Azure Archive/}).click();
   await expect(page.getByRole('checkbox',{name:'Renamed collection'})).toBeVisible();
   await page.getByRole('checkbox',{name:'Renamed collection'}).check();
   page.once('dialog',dialog=>dialog.accept());
@@ -205,7 +219,8 @@ test('stale cloud saves preserve a draft and allow an explicit reload',async({pa
 
 test('personal workbook merges every worksheet, detects yellow and resolves conflicting fields',async({page})=>{
  await page.goto('/?local=1');
- await page.getByRole('button',{name:'Import / restore'}).click();
+ await page.getByText('Library tools',{exact:true}).click();
+  await page.getByRole('button',{name:'Import / restore'}).click();
  await page.getByLabel('Excel or CSV file').setInputFiles({name:'synthetic-personal.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:personalWorkbook()});
  await expect(page.getByText('3 rows · 2 unique titles · 1 favourites · 1 titles needing review')).toBeVisible();
  const panel=page.getByRole('region',{name:'Personal workbook preview'});
@@ -213,6 +228,7 @@ test('personal workbook merges every worksheet, detects yellow and resolves conf
  await panel.getByLabel('Romance Tag (source value)').selectOption('Yup');
  await panel.getByLabel('Watch Status').selectOption('Completed');
  await panel.getByRole('button',{name:'Import all 2 titles'}).click();
+  await page.getByRole('button',{name:/Fictional Arc/}).click();
  await expect(page.getByRole('heading',{name:'Fictional Arc',exact:true})).toBeVisible();
  await expect(page.getByLabel('Edit Romance Tag')).toHaveValue('yes');
  await expect(page.getByRole('button',{name:'Remove from favourites',exact:true})).toBeVisible();
@@ -220,6 +236,51 @@ test('personal workbook merges every worksheet, detects yellow and resolves conf
  await page.getByRole('button',{name:'Save library',exact:true}).click();
  await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
  await page.reload();
+  await page.getByRole('button',{name:/Fictional Arc/}).click();
  await expect(page.getByLabel('Edit Romance Tag')).toHaveValue('yes');
  await expect(page.getByRole('button',{name:'Favourites (1)',exact:true})).toBeVisible();
+});
+
+test('enrichment saves each match, resumes after a pause and keeps uncertain titles for review',async({page})=>{
+  const {gzipSync}=await import('node:zlib');
+  const titles=['Fictional Orbit','Uncertain Star'];
+  let saved={
+    schemaVersion:1,mediaKind:'anime',revision:3,
+    entries:titles.map((title,i)=>({kind:'anime',id:String(i),title,aliases:[],genres:[],synopsis:'',seasons:[]})),
+    progress:[{animeId:'0',watchedEpisodeIds:[],status:'completed',updatedAt:'today',tags:[],collectionIds:[],rating:9}],collections:[],seasonAnnotations:[]
+  };
+  let paused=false,firstLookups=0,attempts=0;
+  await page.route('**/reference/*.gz',r=>r.fulfill({body:gzipSync(JSON.stringify([{id:0,title:titles[0],aliases:[],studios:['Synthetic Studio'],related:[],format:'TV'}]))}));
+  await page.route('**/api/library',async r=>{
+    if(r.request().method()==='PUT'){
+      const next=r.request().postDataJSON();expect(next.revision).toBe(saved.revision);
+      saved={...next,revision:next.revision+1};
+    }
+    await r.fulfill({json:saved});
+  });
+  const hit={title:titles[0],externalId:12,language:'Japanese',genres:['Fantasy']};
+  await page.route('**/api/metadata/search',async r=>{
+    if(r.request().postDataJSON().query===titles[0]){
+      firstLookups++;
+      if(!attempts++)return r.fulfill({status:429,headers:{'Retry-After':'1'}});
+      return r.fulfill({json:{results:[hit]}});
+    }
+    if(!paused)return r.fulfill({status:429,headers:{'Retry-After':'60'}});
+    return r.fulfill({json:{results:[]}});
+  });
+  await page.route('**/api/metadata/detail',r=>r.fulfill({json:{result:{...hit,communityRating:7,listedEpisodeCount:3}}}));
+  await page.goto('/?private=1');
+  await page.getByText('Enrich library metadata',{exact:true}).click();
+  await page.getByRole('button',{name:/Enrich remaining/}).click();
+  await expect.poll(()=>saved.revision).toBe(4);
+  await page.getByRole('button',{name:'Pause enrichment'}).click();
+  paused=true;
+  await page.reload();
+  await page.getByText('Enrich library metadata',{exact:true}).click();
+  await page.getByRole('button',{name:'Enrich remaining library (1)'}).click();
+  await expect(page.getByText('Library enrichment complete.')).toBeVisible();
+  await page.getByText('Review uncertain matches').click();
+  await expect(page.getByRole('button',{name:'Uncertain Star',exact:true})).toBeVisible();
+  expect(firstLookups).toBe(2);
+  expect(saved.progress[0]).toMatchObject({status:'completed',rating:9,watchedEpisodeIds:[]});
 });

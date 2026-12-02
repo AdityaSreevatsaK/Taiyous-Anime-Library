@@ -70,7 +70,7 @@ function season(v: unknown,p: string): AnimeSeason {
   return { id:id(o.id,p), title:str(o.title,p), format:o.format as AnimeSeason['format'], regularEpisodeTotal:o.regularEpisodeTotal===null?null:int(o.regularEpisodeTotal,p), episodes:arr(o.episodes,p,episode) };
 }
 function entry(v: unknown,p: string): AnimeEntry {
-  const o = obj(v,p,['kind','id','title','aliases','genres','synopsis','releaseYear','artwork','seasons','metadataSources']);
+  const o = obj(v,p,['kind','id','title','aliases','genres','synopsis','releaseYear','artwork','seasons','metadataSources','needsMetadataReview','reference202627']);
   if(o.kind!=='anime') return fail(p,'invalid media kind');
   const artwork=opt(o.artwork,x=>{
     const a=obj(x,p,['url','source','licence','attribution']);
@@ -85,8 +85,9 @@ function entry(v: unknown,p: string): AnimeEntry {
     if(s.provider!=='tvmaze')return fail(q,'unsupported metadata source');
     return {provider:'tvmaze' as const,externalId:int(s.externalId,q,1),retrievedAt:str(s.retrievedAt,q,40),communityRating:opt(s.communityRating,v=>{if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>10)return fail(q,'invalid community rating');return v;}),listedEpisodeCount:opt(s.listedEpisodeCount,v=>int(v,q,0,100000)),seasonCounts:opt(s.seasonCounts,v=>{const counts=arr(v,q,(x,r)=>{const count=obj(x,r,['season','episodes']);return {season:int(count.season,r,0,10000),episodes:int(count.episodes,r,0,100000)};},500);unique(counts.map(x=>x.season),q);return counts;})};
   },100));
+  if(o.needsMetadataReview!==undefined && typeof o.needsMetadataReview!=='boolean')return fail(p,'invalid metadata review flag');
   if(metadataSources)unique(metadataSources.map(s=>s.externalId),p);
-  return {kind:'anime',id:id(o.id,p),title:str(o.title,p),aliases:strings(o.aliases,p),genres:strings(o.genres,p),metadataSources,
+  return {kind:'anime',id:id(o.id,p),title:str(o.title,p),aliases:strings(o.aliases,p),genres:strings(o.genres,p),metadataSources,reference202627:opt(o.reference202627,x=>int(x,p,0,41536)),needsMetadataReview:o.needsMetadataReview as boolean|undefined,
     synopsis:str(o.synopsis,p,20000,true),releaseYear:opt(o.releaseYear,x=>int(x,p,1800,2200)),artwork,seasons:arr(o.seasons,p,season)};
 }
 function progress(v: unknown,p: string): AnimeProgress {

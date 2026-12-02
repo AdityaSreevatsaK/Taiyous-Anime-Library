@@ -1,5 +1,5 @@
 import { decodeLibrary, type LibrarySnapshot } from './library';
-export interface MetadataCandidate{externalId:number;title:string;releaseYear?:number;genres:string[];language?:string;communityRating?:number;poster?:string;listedEpisodeCount?:number;seasonCounts?:{season:number;episodes:number}[]}
+export interface MetadataCandidate{externalId:number;title:string;releaseYear?:number;genres:string[];language?:string;communityRating?:number;poster?:string;synopsis?:string;episodeGuide?:{title:string;date?:string;season:number}[];listedEpisodeCount?:number;seasonCounts?:{season:number;episodes:number}[]}
 const object=(value:unknown):Record<string,unknown>|null=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
 export function safePoster(value:unknown):string|undefined{
   if(typeof value!=='string'||value.length>2048)return;
@@ -31,7 +31,12 @@ export function normaliseTvmazeDetail(value:unknown,id:number):MetadataCandidate
     const e=object(raw);if(!e||typeof e.id!=='number'||!Number.isSafeInteger(e.id)||e.id<1||seen.has(e.id)||typeof e.season!=='number'||!Number.isInteger(e.season)||e.season<0||e.season>10000)throw new Error('Malformed episode listing');
     seen.add(e.id);counts.set(e.season,(counts.get(e.season)??0)+1);
   }
-  return {...candidate,listedEpisodeCount:seen.size,seasonCounts:[...counts].sort((a,b)=>a[0]-b[0]).map(([season,episodes])=>({season,episodes}))};
+  const episodeGuide=episodes.flatMap(raw=>{
+    const e=object(raw);
+    return e&&typeof e.name==='string'&&typeof e.season==='number' ? [{title:e.name.slice(0,200),season:e.season,date:typeof e.airdate==='string'?e.airdate.slice(0,10):undefined}] : [];
+  });
+  const synopsis=typeof s?.summary==='string'?s.summary.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,2000):undefined;
+  return {...candidate,synopsis,episodeGuide,listedEpisodeCount:seen.size,seasonCounts:[...counts].sort((a,b)=>a[0]-b[0]).map(([season,episodes])=>({season,episodes}))};
 }
 const norm=(s:string)=>s.normalize('NFKC').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
 export function exactCandidate(titles:string[],matches:MetadataCandidate[]){
@@ -47,8 +52,8 @@ export function applyMetadata(snapshot:LibrarySnapshot,animeId:string,candidate:
   if(snapshot.entries.some(a=>a.id!==animeId&&a.metadataSources?.some(s=>s.externalId===candidate.externalId)))throw new Error('Provider record already linked to another anime');
   const poster=safePoster(candidate.poster);
   return decodeLibrary({...snapshot,entries:snapshot.entries.map(a=>a.id!==animeId?a:{
-    ...a,releaseYear:a.releaseYear??candidate.releaseYear,genres:a.genres.length?a.genres:candidate.genres,
-    artwork:a.artwork??(poster?{url:poster,source:'TVmaze',licence:'Provider-hosted artwork; direct link',attribution:sourceUrl(candidate.externalId)}:undefined),
-    metadataSources:[...(a.metadataSources??[]).filter(s=>s.externalId!==candidate.externalId),{...a.metadataSources?.find(s=>s.externalId===candidate.externalId),provider:'tvmaze',externalId:candidate.externalId,retrievedAt:now,...(candidate.communityRating!==undefined?{communityRating:candidate.communityRating}:{}),...(candidate.listedEpisodeCount!==undefined?{listedEpisodeCount:candidate.listedEpisodeCount,seasonCounts:candidate.seasonCounts}:{})}]
+    ...a,needsMetadataReview:undefined,synopsis:a.synopsis||candidate.synopsis||'',releaseYear:a.releaseYear??candidate.releaseYear,genres:a.genres.length?a.genres:candidate.genres,
+    artwork:(a.artwork?.source==='TVmaze'&&poster?undefined:a.artwork)??(poster?{url:poster,source:'TVmaze',licence:'Provider-hosted artwork; direct link',attribution:sourceUrl(candidate.externalId)}:undefined),
+    metadataSources:[{...a.metadataSources?.find(s=>s.externalId===candidate.externalId),provider:'tvmaze',externalId:candidate.externalId,retrievedAt:now,...(candidate.communityRating!==undefined?{communityRating:candidate.communityRating}:{}),...(candidate.listedEpisodeCount!==undefined?{listedEpisodeCount:candidate.listedEpisodeCount,seasonCounts:candidate.seasonCounts}:{})}]
   })});
 }
