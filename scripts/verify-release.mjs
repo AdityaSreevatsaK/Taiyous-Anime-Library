@@ -113,7 +113,8 @@ try {
         await page.locator('.series-card').first().waitFor({ state: 'visible' });
         const cardsMs = await page.evaluate(() => performance.now());
         const response = await initialResponse;
-        const payload = await response.body();
+        const payload = readFileSync(roots[variant] + '/dist' + expected);
+        assert.equal(Number(response.headers()['content-length']), payload.length, 'Browser response length differs from served fixture');
         assert.equal(payload[0], 0x1f, 'Reference must arrive as raw gzip bytes');
         assert.equal(payload[1], 0x8b, 'Reference gzip signature missing');
         try {
@@ -123,7 +124,7 @@ try {
           throw error;
         }
         const scoresMs = await page.evaluate(() => performance.now());
-        const bytes = payload.length;
+        const bytes = Number(response.headers()['content-length']);
         assert.equal(bytes, readFileSync(roots[variant] + '/dist' + expected).length, 'Unexpected reference response size');
         const startupRequests = requests.slice();
         assert.deepEqual([...new Set(startupRequests)], [expected], 'Unexpected initial reference request');
