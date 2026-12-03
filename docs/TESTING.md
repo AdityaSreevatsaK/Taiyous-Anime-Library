@@ -41,3 +41,7 @@ Synthetic tests cover exact-match ambiguity, provider identity, episode listing 
 Catalogue regression gates cover keyboard selection, detail navigation, responsive overflow at five widths, personal-workbook round trips and source ratings versus explicit watched episodes. The enrichment browser test simulates HTTP 429, pauses after a durable save, reloads, resumes and checks the uncertain-match queue and private rating. All journal records in these tests are synthetic.
 
 The background enrichment regression runs with npm test against disposable SQLite and synthetic provider responses. It checks archive exclusion, retention of personal fields, idempotent retries and concurrent revision conflicts.
+
+## Background-enrichment release evidence
+
+For PR #14 CI builds the production baseline at `406189f` and candidate with the same pinned reference and dependencies. `node scripts/verify-release.mjs /path/to/built-baseline` runs three alternating cold Chromium trials on 200 fictional linked records using identical 80 ms latency and 1.25 MB/s download limits. It records first visible cards, visible community scores, actual reference response bytes, startup and post-search request paths, and captures signed-out layouts at 390px and 1860px. Review the evidence artifact and its screenshots before merging; these synthetic timings are not production latency. No live private API or provider writes are made. The production authentication and live enrichment checks remain separate.

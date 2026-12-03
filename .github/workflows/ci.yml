@@ -20,3 +20,23 @@ jobs:
       - run: npm run build
       - run: npx playwright install chromium
       - run: npm run test:e2e
+      - name: Benchmark release against cover-recovery baseline
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 14
+        shell: bash
+        run: |
+          baseline="$RUNNER_TEMP/anime-release-baseline"
+          git fetch --no-tags --depth=1 origin 406189fd9f8e7c7e1bf4818da53e6830d80a1365
+          git worktree add --detach "$baseline" 406189fd9f8e7c7e1bf4818da53e6830d80a1365
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$baseline/node_modules"
+          mkdir -p "$baseline/public/reference"
+          cp public/reference/anime-2026-27.json.gz "$baseline/public/reference/"
+          (cd "$baseline" && npm run build)
+          node scripts/verify-release.mjs "$baseline"
+      - name: Upload synthetic release evidence
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 14
+        uses: actions/upload-artifact@v4
+        with:
+          name: anime-release-evidence
+          path: release-evidence/
+          if-no-files-found: ignore
+          retention-days: 7

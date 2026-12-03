@@ -3,8 +3,9 @@ import { gunzipSync } from 'node:zlib';
 import { indexRecords } from '../src/domain/animeReference.ts';
 
 const { CF_ACCOUNT_ID, ANIME_D1_ID, ANIME_D1_TOKEN, HF_OWNER_SUBJECT } = process.env;
-if (![CF_ACCOUNT_ID, ANIME_D1_ID, ANIME_D1_TOKEN, HF_OWNER_SUBJECT].every(Boolean)) {
-  throw new Error('Configure all four anime enrichment secrets before running.');
+const missing = Object.entries({ CF_ACCOUNT_ID, ANIME_D1_ID, ANIME_D1_TOKEN, HF_OWNER_SUBJECT }).filter(([,value])=>!value).map(([name])=>name);
+if (missing.length) {
+  throw new Error('Configure missing anime enrichment secrets: '+missing.join(', '));
 }
 const endpoint = 'https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(CF_ACCOUNT_ID)+'/d1/database/'+encodeURIComponent(ANIME_D1_ID)+'/query';
 async function query(sql, params) {
