@@ -45,7 +45,22 @@ try {
   const urls = {};
   for (const [variant, root] of Object.entries(roots)) {
     const port = variant === 'before' ? 4181 : 4182;
-    const server = await preview({ root, configFile: false, preview: { host: '127.0.0.1', port, strictPort: true } });
+    const server = await preview({ root, configFile: false, plugins: [{
+      name: 'raw-reference-fixture',
+      configurePreviewServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const path = req.url?.split('?')[0];
+          if (path !== full && path !== compact) return next();
+          let bytes;
+          try { bytes = readFileSync(root + '/dist' + path); }
+          catch { res.statusCode = 404; res.end(); return; }
+          res.setHeader('Content-Type', 'application/octet-stream');
+          res.setHeader('Content-Length', bytes.length);
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(bytes);
+        });
+      },
+    }], preview: { host: '127.0.0.1', port, strictPort: true } });
     servers.push(server.httpServer);
     urls[variant] = 'http://127.0.0.1:' + port;
   }
@@ -97,10 +112,18 @@ try {
         await page.goto(urls[variant] + '/?private=1', { waitUntil: 'domcontentloaded' });
         await page.locator('.series-card').first().waitFor({ state: 'visible' });
         const cardsMs = await page.evaluate(() => performance.now());
-        await page.getByText(/^Community \d/).first().waitFor({ state: 'visible' });
-        const scoresMs = await page.evaluate(() => performance.now());
         const response = await initialResponse;
-        const bytes = (await response.body()).length;
+        const payload = await response.body();
+        assert.equal(payload[0], 0x1f, 'Reference must arrive as raw gzip bytes');
+        assert.equal(payload[1], 0x8b, 'Reference gzip signature missing');
+        try {
+          await page.locator('.series-card .series-meta').filter({ hasText: /^Community / }).first().waitFor({ state: 'visible' });
+        } catch (error) {
+          console.log('REFERENCE_DIAGNOSTIC', JSON.stringify({ variant, requests, headers: response.headers(), bytes: payload.length, firstCard: await page.locator('.series-card').first().innerText() }));
+          throw error;
+        }
+        const scoresMs = await page.evaluate(() => performance.now());
+        const bytes = payload.length;
         assert.equal(bytes, readFileSync(roots[variant] + '/dist' + expected).length, 'Unexpected reference response size');
         const startupRequests = requests.slice();
         assert.deepEqual([...new Set(startupRequests)], [expected], 'Unexpected initial reference request');
