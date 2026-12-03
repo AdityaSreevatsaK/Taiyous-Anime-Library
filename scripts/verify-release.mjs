@@ -73,10 +73,18 @@ try {
       await page.getByRole('link', { name: 'Sign in with Hugging Face' }).waitFor();
       const layout = await page.evaluate(async () => {
         const header = document.querySelector('.masthead');
-        const art = new Image();
-        art.src = '/art/landscape-0.webp';
-        await art.decode();
         const pseudo = getComputedStyle(header, '::before');
+        const foreground = getComputedStyle(header, '::after');
+        const isDesktop = innerWidth >= 1000;
+        const artwork = isDesktop ? '/art/castle-panorama.svg' : '/art/landscape-0.webp';
+        if (!pseudo.backgroundImage.includes(artwork)) throw new Error('Unexpected banner art');
+        const art = new Image();
+        art.src = artwork;
+        await art.decode();
+        const portrait = new Image();
+        portrait.src = '/art/landscape-0.webp';
+        await portrait.decode();
+        if (isDesktop && !foreground.backgroundImage.includes('/art/landscape-0.webp')) throw new Error('Original foreground missing');
         const range = document.createRange();
         range.selectNodeContents(header.querySelector('h1'));
         return {
@@ -84,11 +92,17 @@ try {
           headerWidth: header.getBoundingClientRect().width, headerHeight: header.getBoundingClientRect().height,
           headingWidth: range.getBoundingClientRect().width,
           artworkWidth: parseFloat(pseudo.width), naturalWidth: art.naturalWidth, naturalHeight: art.naturalHeight,
-          backgroundSize: pseudo.backgroundSize,
+          backgroundSize: pseudo.backgroundSize, artwork, portraitWidth: portrait.naturalWidth,
+          foregroundWidth: isDesktop ? parseFloat(foreground.width) : parseFloat(pseudo.width),
         };
       });
       assert.ok(layout.pageWidth <= width, 'Sign-in overflow');
-      assert.ok(layout.artworkWidth > 0 && layout.artworkWidth <= layout.naturalWidth + 1, 'Banner must not upscale its raster');
+      assert.ok(layout.artworkWidth > 0, 'Banner artwork missing');
+      assert.ok(layout.foregroundWidth <= layout.portraitWidth + 1, 'Banner must not upscale its portrait');
+      if (width >= 1000) {
+        assert.ok(layout.artwork.endsWith('.svg'), 'Desktop requires scalable art');
+        assert.ok(layout.artworkWidth >= layout.headerWidth * .6, 'Desktop scene must cover most of the header');
+      }
       evidence.signIn.push(layout);
       await page.screenshot({ path: out + '/sign-in-' + width + '.png', fullPage: true });
     } finally { await context.close(); }

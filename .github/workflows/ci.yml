@@ -40,3 +40,12 @@ jobs:
           path: release-evidence/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Check enrichment configuration (presence only)
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 14 && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HAS_CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID != '' }}
+          HAS_ANIME_D1_ID: ${{ secrets.ANIME_D1_ID != '' }}
+          HAS_ANIME_D1_TOKEN: ${{ secrets.ANIME_D1_TOKEN != '' }}
+          HAS_HF_OWNER_SUBJECT: ${{ secrets.HF_OWNER_SUBJECT != '' }}
+        run: |
+          node --input-type=module -e 'const required=["CF_ACCOUNT_ID","ANIME_D1_ID","ANIME_D1_TOKEN","HF_OWNER_SUBJECT"];const missing=required.filter(n=>process.env["HAS_"+n]!=="true");console.log("Enrichment configuration: "+(missing.length?"missing "+missing.join(", "):"all four present"));if(missing.length)process.exitCode=1;'

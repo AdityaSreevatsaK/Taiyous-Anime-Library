@@ -203,6 +203,19 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
 .poster-1::before,.poster-2::before { display:none; }
 .masthead { position:relative; isolation:isolate; overflow:hidden; border:1px solid #384653; border-radius:16px; background:#162439; padding:clamp(18px,2.8vw,40px); }
 .masthead::before { content:''; position:absolute; z-index:-1; inset:0 0 0 auto; width:min(65%,375px); background:linear-gradient(90deg,#162439,transparent 55%),url('/art/landscape-0.webp') center 39% / 100% auto no-repeat; }
+/* Keep the original portrait at native width; extend the desktop scene with resolution-independent art. */
+@media(min-width:1000px){
+  .masthead::before {
+    width:68%;
+    background:linear-gradient(90deg,#162439 0%,#162439d9 13%,#16243945 48%,transparent 78%),url('/art/castle-panorama.svg') center / cover no-repeat;
+  }
+  .masthead::after {
+    content:''; position:absolute; z-index:-1; inset:0 0 0 auto; width:375px;
+    background:url('/art/landscape-0.webp') center 39% / 100% auto no-repeat;
+    mask-image:linear-gradient(90deg,transparent 0%,#000 48%);
+    pointer-events:none;
+  }
+}
 .demo-pill { background:#111d2de6; }
 .headline h1 { font-weight:500; }
 .demo-access { margin-bottom:0; }
