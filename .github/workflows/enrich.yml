@@ -1,0 +1,27 @@
+name: Enrich existing anime catalogue
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: anime-catalogue-enrichment
+  cancel-in-progress: false
+jobs:
+  enrich:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/anime-reference.mjs
+      - run: node scripts/enrich-catalogue.mjs
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          ANIME_D1_ID: ${{ secrets.ANIME_D1_ID }}
+          ANIME_D1_TOKEN: ${{ secrets.ANIME_D1_TOKEN }}
+          HF_OWNER_SUBJECT: ${{ secrets.HF_OWNER_SUBJECT }}

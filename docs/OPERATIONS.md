@@ -37,3 +37,9 @@ For code: revert the PR or redeploy the last known good tested commit. For a fut
 
 ## Operational checklist
 Check build, mobile accessibility, empty/error/offline states, CSP, provider quota/rate limits, private asset authorisation, logs redaction, cache versions, two-device conflict behaviour and any cost implications. Document actual results before claiming production readiness.
+
+### Background catalogue enrichment
+
+The daily GitHub workflow runs at 02:37 UTC and also supports manual dispatch on master. Configure Actions secrets CF_ACCOUNT_ID, ANIME_D1_ID, ANIME_D1_TOKEN (Cloudflare D1 edit for the intended account), and HF_OWNER_SUBJECT. Pages bindings and secrets are independent of Actions. The job matches unique titles against the pinned local edition, fills missing years, and looks up missing artwork using existing TVmaze IDs. Ambiguous titles and new provider matches stay available for manual review. It skips archived entries, logs counts only, and checks the revision and size before each metadata update. Disable the workflow to stop background updates.
+
+The trusted same-repository PR #14 quality workflow includes a presence-only configuration check. It prints missing secret names or confirms all four are present; it does not read or display secret values and does not contact D1. Presence alone does not establish validity or a successful live run. Configure missing secrets through Settings → Secrets and variables → Actions; never use chat, source code or client configuration for secret values.

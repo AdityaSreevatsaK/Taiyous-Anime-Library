@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync } from 'node:zlib';
 
 const directory='public/reference';
 const output=directory+'/anime-2026-27.json.gz';
@@ -21,3 +21,7 @@ if(!existsSync(output)){
   writeFileSync(output+'.tmp',gzipSync(JSON.stringify(records),{level:9}));
   renameSync(output+'.tmp',output);
 }
+
+// The grid only needs community scores. Load the full edition for search and review.
+const records=JSON.parse(gunzipSync(readFileSync(output)));
+writeFileSync(directory+'/scores-2026-27.json.gz',gzipSync(JSON.stringify(records.map(row=>row.score??null))));

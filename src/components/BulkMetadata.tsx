@@ -8,12 +8,13 @@ import type { AnimeEntry } from '../domain/types';
 type Props = {
   snapshot: LibrarySnapshot;
   reference?: Awaited<ReturnType<typeof loadReference>>;
+  onOpen: (open:boolean)=>void;
   disabled: boolean;
   onRunning: (running:boolean)=>void;
   checkpoint: (next:LibrarySnapshot)=>Promise<LibrarySnapshot>;
   review: (entry:AnimeEntry)=>void;
 };
-export function BulkMetadata({snapshot,reference:loadedReference,disabled,onRunning,checkpoint,review}:Props){
+export function BulkMetadata({snapshot,onOpen,reference:loadedReference,disabled,onRunning,checkpoint,review}:Props){
   const [running,setRunning]=useState(false);
   const [notice,setNotice]=useState('');
   const controller=useRef<AbortController|null>(null);
@@ -95,7 +96,7 @@ export function BulkMetadata({snapshot,reference:loadedReference,disabled,onRunn
     }catch(error){setNotice(ac.signal.aborted?'Recheck paused.':error instanceof Error?error.message:'Recheck interrupted.');}
     finally{controller.current=null;setRunning(false);onRunning(false);}
   }
-  return <details className="metadata-panel"><summary>Enrich library metadata{queue.length?' · '+queue.length+' to review':''}</summary>
+  return <details className="metadata-panel" onToggle={e=>onOpen(e.currentTarget.open)}><summary>Enrich library metadata{queue.length?' · '+queue.length+' to review':''}</summary>
     <p>Search TVmaze using titles and aliases. Each result is saved to your private journal. Keep this tab open during lookup.</p>
     <p>{active.length-pending.length} of {active.length} processed · {queue.length} to review</p>
     {running?<button onClick={()=>controller.current?.abort()}>Pause enrichment</button>:<button disabled={disabled||!pending.length} onClick={()=>void run()}>Enrich remaining library ({pending.length})</button>}
