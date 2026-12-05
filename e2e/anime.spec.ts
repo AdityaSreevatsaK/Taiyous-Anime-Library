@@ -419,6 +419,7 @@ test('detail wordmark, genre browsing and keyboard skip preserve catalogue navig
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeFocused();
   await page.getByRole('link',{name:/The Azure Archive/}).click();
   await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeFocused();
+  await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCSS('color','rgb(244, 239, 231)');
   await expect(page.getByRole('link',{name:"Taiyou's Anime Library catalogue"})).toHaveAttribute('href','/');
   await page.getByRole('button',{name:'Browse Fantasy anime'}).click();
   await expect(page.getByRole('link',{name:/The Azure Archive/})).toBeVisible();

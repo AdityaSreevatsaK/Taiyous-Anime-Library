@@ -305,7 +305,8 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
 .masthead-compact .demo-access{margin:.35rem 0 0;font-size:.76rem}
 .detail-workspace .journal-navigation{margin:.45rem 0 .6rem;padding-bottom:.35rem}
 .detail-workspace .journal-toolbar{gap:7px}
-.detail-workspace .journal-toolbar button{background:transparent;border-color:#53637b;font-size:.82rem;padding:.5rem .7rem}
+.detail-workspace .journal-toolbar button{background:transparent;color:#f4efe7;border-color:#53637b;font-size:.82rem;padding:.5rem .7rem}
+.detail-workspace .journal-toolbar button:disabled{color:#b3bfce}
 .detail-workspace .journal-toolbar button.save-library-action:not(:disabled){background:#e7be81;color:#162232;border-color:#e7be81}
 .detail-workspace .library-actions summary{min-height:44px;display:flex;align-items:center;gap:.35rem;padding:.5rem .7rem;font-size:.82rem}
 .detail-workspace .library-actions summary::before{content:'▸';color:#e7be81}
