@@ -72,3 +72,5 @@ Catalogue polish checks: score rounding and zero/unrated distinction, title jack
 
 ### Delayed Pages deployments
 The exact-commit Pages verifier allows up to twelve minutes for provider readiness and reports the current matching deployment state during retries. It still requires matching HTML, JS/CSS, favicon and all security and browser checks. The CI job has a twenty-minute bound; reruns replace their synthetic evidence artifact rather than conflicting with the preceding attempt. A provider outage must not be treated as a passing deployment check.
+
+Editorial detail release checks cover responsive hero and two-column panels, provider counts separate from personal records, unknown counts, specials and reviewed provider-ID corrections. The existing owner-authorised enrichment can fill only missing linked-provider season summaries with validated counts; it retains the revision guard and never edits season tracking IDs, progress or notes. Tests exercise malformed provider identity and duplicate episodes; deployed synthetic fixtures verify visible counts without private writes.

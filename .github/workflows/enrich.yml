@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/enrich.yml'
       - 'scripts/enrich-catalogue.mjs'
+      - 'scripts/season-counts.mjs'
       - 'scripts/anime-reference.mjs'
       - 'src/domain/animeReference.ts'
   schedule:
