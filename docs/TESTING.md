@@ -50,3 +50,5 @@ The responsive header uses a local scalable castle panorama on desktop and retai
 
 ## Editorial detail navigation (issue #15)
 Browser gates cover stable opaque fragment links, history Back/Forward, refresh, missing IDs, fail-closed private detail links, collapsed secondary controls and catalogue/detail widths 320/375/390/768/960/1280/1860. Existing domain and journal checks continue to cover personal annotations, archive and revision conflicts. CI and visual preview inspection remain release requirements.
+
+Release evidence now includes exact Pages HTML and JS/CSS asset comparison, signed-out API rejection and read-only browser screenshots at 320/390/768/960/1280/1860. Screenshots use fictional or intercepted synthetic data only. An inaccessible/mismatched preview is not a release pass. The reference benchmark compares the current PR to its exact base, preserving compact-payload checks.

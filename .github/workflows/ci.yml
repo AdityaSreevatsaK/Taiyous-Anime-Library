@@ -5,6 +5,7 @@ on:
   pull_request:
 permissions:
   contents: read
+  pull-requests: read
 jobs:
   quality:
     runs-on: ubuntu-24.04
@@ -20,20 +21,27 @@ jobs:
       - run: npm run build
       - run: npx playwright install chromium
       - run: npm run test:e2e
-      - name: Benchmark release against cover-recovery baseline
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 14
+      - name: Benchmark release against the exact PR base
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           baseline="$RUNNER_TEMP/anime-release-baseline"
-          git fetch --no-tags --depth=1 origin 406189fd9f8e7c7e1bf4818da53e6830d80a1365
-          git worktree add --detach "$baseline" 406189fd9f8e7c7e1bf4818da53e6830d80a1365
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git worktree add --detach "$baseline" "$BASE_SHA"
           ln -s "$GITHUB_WORKSPACE/node_modules" "$baseline/node_modules"
           mkdir -p "$baseline/public/reference"
           cp public/reference/anime-2026-27.json.gz "$baseline/public/reference/"
           (cd "$baseline" && npm run build)
           node scripts/verify-release.mjs "$baseline"
+      - name: Verify exact deployed Pages assets and responsive visual evidence
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/verify-pages.mjs
       - name: Upload synthetic release evidence
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 14
+        if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/upload-artifact@v4
         with:
           name: anime-release-evidence
@@ -41,7 +49,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Check enrichment configuration (presence only)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 14 && github.event.pull_request.head.repo.full_name == github.repository
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           HAS_CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID != '' }}
           HAS_ANIME_D1_ID: ${{ secrets.ANIME_D1_ID != '' }}
