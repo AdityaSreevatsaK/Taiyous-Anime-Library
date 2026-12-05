@@ -123,8 +123,15 @@ try {
         });
         const expected = variant === 'before' && !existsSync(roots.before + '/dist' + compact) ? full : compact;
         const initialResponse = page.waitForResponse(response => new URL(response.url()).pathname === expected && response.ok());
-        await page.goto(urls[variant] + (variant==='before'?'/?private=1':'/all-anime'), { waitUntil: 'domcontentloaded' });
-        await page.locator('.series-card').first().waitFor({ state: 'visible' });
+        // Both the current baseline and candidate have a dedicated catalogue route.
+        // The root is the editorial Home and is not a valid catalogue benchmark.
+        await page.goto(urls[variant] + '/all-anime', { waitUntil: 'domcontentloaded' });
+        try {
+          await page.locator('.series-card').first().waitFor({ state: 'visible' });
+        } catch (error) {
+          console.log('CATALOGUE_DIAGNOSTIC', JSON.stringify({variant, path:new URL(page.url()).pathname, title:await page.title(), cards:await page.locator('.series-card').count()}));
+          throw error;
+        }
         const cardsMs = await page.evaluate(() => performance.now());
         const response = await initialResponse;
         const payload = readFileSync(roots[variant] + '/dist' + expected);
