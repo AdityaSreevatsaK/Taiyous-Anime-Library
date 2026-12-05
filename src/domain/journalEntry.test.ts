@@ -25,13 +25,15 @@ describe('private journal entry',()=>{
     expect(autoSignInAllowed('',!!pending)).toBe(false);
     expect(autoSignInAllowed('?auth=signed-out',false)).toBe(false);
     expect(autoSignInAllowed('?auth=complete',false)).toBe(false);
-    expect(signedInRoute('?auth=complete','',pending)).toBe('/#anime=anime%3Aone');
-    expect(signedInRoute('?private=1','#anime=other',pending)).toBe('/#anime=other');
+    expect(signedInRoute('?auth=complete','',pending)).toBe('/anime#anime=anime%3Aone');
+    expect(signedInRoute('?private=1','#anime=other',pending)).toBe('/anime#anime=other');
     expect(signedInRoute('','',pending)).toBe('/');
     expect(pendingSignIn(s,601001)).toBeUndefined();
     expect(signedInRoute('','',undefined,'/all-anime')).toBe('/all-anime');
     rememberSignIn(s,'',1000,'/all-anime');
     expect(signedInRoute('?auth=complete','',pendingSignIn(s,1001))).toBe('/all-anime');
+    rememberSignIn(s,'#genre=Fantasy&status=watching',1000,'/genres');
+    expect(signedInRoute('?auth=complete','',pendingSignIn(s,1001))).toBe('/genres#status=watching&genre=Fantasy');
     clearSignIn(s);expect(pendingSignIn(s,1001)).toBeUndefined();
   });
 });

@@ -493,10 +493,10 @@ test('root opens the private journal directly and canonicalises legacy bookmarks
   await page.getByRole('link',{name:'Explore all anime'}).click();
   await expect(page.getByRole('link',{name:/Fictional private root/})).toBeVisible();
   await expect(page.getByText('Synthetic demo')).toHaveCount(0);
-  await expect(page.getByRole('link',{name:/Fictional private root/})).toHaveAttribute('href','/#anime=private-root');
+  await expect(page.getByRole('link',{name:/Fictional private root/})).toHaveAttribute('href','/anime#anime=private-root&title=fictional-private-root');
   await page.goto('/?private=1#anime=private-root');
   await expect(page.getByRole('heading',{name:'Fictional private root',exact:true})).toBeVisible();
-  await expect(page).toHaveURL(/\/#anime=private-root$/);
+  await expect(page).toHaveURL(/\/anime#anime=private-root&title=fictional-private-root$/);
   expect(logins).toBe(0);
 });
 
@@ -508,7 +508,7 @@ test('signed-out root initiates OAuth once, returns to the requested title and a
   await page.route('**/api/auth/logout',route=>{signedIn=false;return route.fulfill({status:204});});
   await page.goto('/#anime=oauth-fixture');
   await expect(page.getByRole('heading',{name:'Fictional OAuth title',exact:true})).toBeVisible();
-  await expect(page).toHaveURL(/\/#anime=oauth-fixture$/);
+  await expect(page).toHaveURL(/\/anime#anime=oauth-fixture&title=fictional-oauth-title$/);
   expect(logins).toBe(1);
   await page.getByRole('button',{name:'Sign out',exact:true}).click();
   await expect(page.getByText('Signed out.',{exact:true})).toBeVisible();
@@ -551,7 +551,7 @@ test('private editorial home uses actual journal shelves and opens a dedicated c
   await page.reload();
   await expect(page.locator('.series-card')).toHaveCount(3);
   await page.getByRole('link',{name:'Home',exact:true}).click();
-  await page.getByRole('button',{name:'View all 1 watching'}).click();
+  await page.getByRole('link',{name:'View all 1 watching'}).click();
   await expect(page.locator('.series-card')).toHaveCount(1);
   await expect(page.getByRole('link',{name:/Open Watching fictional anime/})).toBeVisible();
   await page.getByRole('link',{name:'Home',exact:true}).click();
@@ -571,4 +571,44 @@ test('empty private journal still offers a route to add and import anime',async(
   await page.getByRole('link',{name:'Explore all anime'}).click();
   await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toBeVisible();
   await expect(page.getByText('Your catalogue is empty.',{exact:false})).toBeVisible();
+});
+
+
+test('private shelves, genres, collections and filters are native bookmarkable routes',async({page})=>{
+ const entry=(id:string,title:string,genres:string[])=>({kind:'anime',id,title,aliases:[],genres,synopsis:'Fictional synopsis',seasons:[]});
+ const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry('route-one','Same title',['Fantasy']),entry('route-two','Same title',['Drama']),entry('route-three','Planned title',['Fantasy'])],progress:[{animeId:'route-one',status:'watching',updatedAt:'2026-01-01',watchedEpisodeIds:[],tags:[],collectionIds:['collection:private']},{animeId:'route-two',status:'completed',updatedAt:'2026-01-01',watchedEpisodeIds:[],tags:[],collectionIds:[],favourite:true}],collections:[{id:'collection:private',title:'Private shelf'}],seasonAnnotations:[]};
+ await page.context().route('**/api/library',route=>route.fulfill({json:fixture}));
+ await page.goto('/');
+ const watching=page.getByRole('navigation',{name:'Journal views'}).getByRole('link',{name:/Currently watching/});
+ await expect(watching).toHaveAttribute('href','/currently-watching');
+ await watching.click();await expect(page).toHaveURL(/\/currently-watching$/);await expect(page.locator('.series-card')).toHaveCount(1);
+ await page.reload();await expect(page.locator('.series-card')).toHaveCount(1);
+ await page.getByRole('navigation',{name:'Journal views'}).getByRole('link',{name:/Completed/}).click();
+ await expect(page).toHaveURL(/\/completed$/);
+ await page.goBack();await expect(page).toHaveURL(/\/currently-watching$/);await expect(page.locator('.series-card')).toHaveCount(1);
+ await page.goForward();await expect(page.locator('.series-card')).toHaveCount(1);
+ await page.getByRole('link',{name:'Home',exact:true}).click();
+ const collection=page.getByRole('link',{name:/Private shelf/});await expect(collection).toHaveAttribute('href','/collections#collection=collection%3Aprivate');await collection.click();
+ await expect(page.locator('.series-card')).toHaveCount(1);await page.reload();await expect(page.locator('.series-card')).toHaveCount(1);
+ await page.goto('/genres#genre=Fantasy');
+ await expect(page.locator('.series-card')).toHaveCount(2);
+ await page.getByText('Filters and sorting').click();await page.getByLabel('Watch status').selectOption('watching');
+ await expect(page).toHaveURL(/\/genres#status=watching&genre=Fantasy$/);
+ await page.reload();await expect(page.locator('.series-card')).toHaveCount(1);
+ const link=page.locator('.series-card').first();await expect(link).toHaveAttribute('href','/anime#anime=route-one&title=same-title');
+ const tab=await page.context().newPage();await tab.goto('/anime#anime=route-two&title=same-title');await expect(tab.getByRole('heading',{name:'Same title',exact:true})).toBeVisible();await expect(tab.getByLabel('Watching status')).toHaveValue('completed');await tab.close();
+ await link.click();await expect(page.getByLabel('Watching status')).toHaveValue('watching');
+ await page.goBack();await expect(page.locator('.series-card')).toHaveCount(1);await expect(page).toHaveURL(/\/genres#status=watching&genre=Fantasy$/);
+ await page.getByRole('searchbox').fill('Planned title');await expect(page).toHaveURL(/\/all-anime#q=Planned\+title$/);await expect(page.locator('.series-card')).toHaveCount(1);
+ await page.reload();await expect(page.getByRole('searchbox')).toHaveValue('Planned title');await expect(page.locator('.series-card')).toHaveCount(1);
+ await page.goto('/anime#anime=unknown');await expect(page.getByRole('heading',{name:'Anime unavailable'})).toBeVisible();
+});
+test('OAuth restores a directly requested private shelf and filter',async({page})=>{
+ let signedIn=false,logins=0;
+ await page.route('**/api/library',route=>signedIn?route.fulfill({json:{schemaVersion:1,mediaKind:'anime',revision:0,entries:[],progress:[],collections:[],seasonAnnotations:[]}}):route.fulfill({status:401,json:{error:'Sign-in required'}}));
+ await page.route('**/api/auth/login',route=>{logins++;signedIn=true;return route.fulfill({status:303,headers:{Location:'/?auth=complete'}});});
+ await page.goto('/genres#status=watching&genre=Fantasy');
+ await expect(page.getByRole('heading',{name:'Fantasy anime',exact:true})).toBeVisible();
+ await expect(page).toHaveURL(/\/genres#status=watching&genre=Fantasy$/);
+ expect(logins).toBe(1);
 });

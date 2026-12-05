@@ -8,3 +8,24 @@
   Cache-Control: no-store
 /all-anime
   Cache-Control: no-store
+
+/currently-watching
+  Cache-Control: no-store
+/plan-to-watch
+  Cache-Control: no-store
+/completed
+  Cache-Control: no-store
+/on-hold
+  Cache-Control: no-store
+/dropped
+  Cache-Control: no-store
+/favourites
+  Cache-Control: no-store
+/archived
+  Cache-Control: no-store
+/genres
+  Cache-Control: no-store
+/collections
+  Cache-Control: no-store
+/anime
+  Cache-Control: no-store

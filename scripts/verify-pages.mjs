@@ -43,9 +43,12 @@ for(let i=0;i<18;i++){
     assert.equal(response.headers.get('x-frame-options'),'DENY','App frame protection');
     assert.equal(response.headers.get('referrer-policy'),'no-referrer','App referrer protection');
     assert.equal(hash(await response.text()),hash(html),'Pages HTML differs from local build');
-    const catalogueShell=await request(origin+'/all-anime');
-    assert.equal(catalogueShell.status,200,'Dedicated catalogue route');
-    assert.equal(hash(await catalogueShell.text()),hash(html),'Catalogue shell differs');
+    for(const path of ['/all-anime','/currently-watching','/plan-to-watch','/completed','/on-hold','/dropped','/favourites','/archived','/genres','/collections','/anime']){
+      const shell=await request(origin+path);
+      assert.equal(shell.status,200,'Dedicated route '+path);
+      assert.equal(hash(await shell.text()),hash(html),'Route shell differs '+path);
+      assert.match(shell.headers.get('cache-control')??'',/no-store/,'Route shell must not cache '+path);
+    }
     assetEvidence=[];
     for(const asset of assets){
       const remote=await request(origin+asset);
@@ -88,7 +91,7 @@ try{
     await page.goto(origin+'/');
     await page.getByText('Signed out.',{exact:true}).waitFor();
     assert.equal(attempts,1,'Root must initiate sign-in once');
-    for(const query of ['?demo=1','?local=1','?private=0','?private=1','all-anime']){
+    for(const query of ['?demo=1','?local=1','?private=0','?private=1','all-anime','currently-watching','genres#genre=Fantasy','collections#collection=collection%3Aone','anime#anime=private']){
       await page.goto(origin+'/'+query);
       await page.getByRole('link',{name:'Sign in with Hugging Face'}).waitFor();
       assert.equal(await page.locator('.series-card').count(),0,'Production query must not expose demo or local data');
@@ -134,6 +137,14 @@ try{
       await page.getByRole('heading',{name:'The Azure Archive',exact:true}).waitFor();
       await page.getByRole('button',{name:'Back to catalogue'}).click();
       await page.getByRole('heading',{name:'All Anime',exact:true}).waitFor();
+      if(width===390||width===1860){
+        await page.goto(origin+'/currently-watching');
+        await page.getByRole('heading',{name:'Watching',exact:true}).waitFor();
+        assert.equal(await page.locator('.series-card').count(),1,'Watching route scope');
+        await page.goto(origin+'/genres#genre=Fantasy');
+        await page.getByRole('heading',{name:'Fantasy anime',exact:true}).waitFor();
+        await page.reload();await page.getByRole('heading',{name:'Fantasy anime',exact:true}).waitFor();
+      }
       evidence.viewports.push(width);
     }finally{await context.close();}
   }
