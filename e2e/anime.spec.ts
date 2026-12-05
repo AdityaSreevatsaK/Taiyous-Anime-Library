@@ -33,7 +33,7 @@ test('keyboard selection and single-episode progress never backfills the series'
   await first.uncheck();
   await expect(second).not.toBeChecked();
   await page.reload();
-  await page.getByRole('button', { name: /The Clockwork Garden/ }).click();
+  await expect(page.getByRole('heading', { name: 'The Clockwork Garden' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Seeds of Time/ })).not.toBeChecked();
 });
 
@@ -55,6 +55,7 @@ test('status filter, ratings and tags work with local-only demo state', async ({
   await page.getByRole('button',{name:/The Azure Archive/}).click();
   await page.getByLabel('My rating',{exact:true}).selectOption('10');
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
+  await page.getByText('Personal notes, tags & collections',{exact:true}).click();
   await page.getByLabel('Personal tags (comma-separated)').fill('Rewatch, Favourite');
   await page.getByRole('button', { name: 'Save tags' }).click();
   await page.getByLabel('Watching status').selectOption('paused');
@@ -65,13 +66,16 @@ test('status filter, ratings and tags work with local-only demo state', async ({
   await expect(page.getByRole('button', { name: /The Clockwork Garden/ })).toHaveCount(0);
 });
 
-for (const width of [320, 375, 390, 768, 1280]) {
+for (const width of [320, 375, 390, 768, 960, 1280, 1860]) {
   test('no horizontal overflow at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Browse your catalogue' })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow).toBe(false);
+    await page.getByRole('button',{name:/The Azure Archive/}).click();
+    await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)).toBe(false);
   });
 }
 
@@ -87,7 +91,7 @@ test('local journal creates franchises and persists an explicitly saved season r
   await page.getByRole('button',{name:'Save library',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
   await page.reload();
-  await page.getByRole('button',{name:/Local fictional example/}).click();
+  await expect(page.getByRole('heading',{name:'Local fictional example',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Local fictional example'})).toBeVisible();
   await expect(page.getByLabel('First arc rating',{exact:true})).toHaveValue('8');
   await page.goto('/');
@@ -140,6 +144,7 @@ test('archive and restore preserve an existing fictional franchise and rating',a
   await page.goto('/');
   await page.getByRole('button',{name:/The Azure Archive/}).click();
   await page.getByLabel('My rating',{exact:true}).selectOption('10');
+  await page.getByText('Manage anime information',{exact:true}).click();
   await page.getByRole('button',{name:'Move to archive',exact:true}).click();
   await expect(page.getByRole('button',{name:/The Azure Archive/})).toHaveCount(0);
   await page.getByText('Library tools',{exact:true}).click();
@@ -147,6 +152,7 @@ test('archive and restore preserve an existing fictional franchise and rating',a
   await page.getByRole('button',{name:/The Azure Archive/}).click();
   await expect(page.getByRole('heading',{name:'The Azure Archive'})).toBeVisible();
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
+  await page.getByText('Manage anime information',{exact:true}).click();
   await page.getByRole('button',{name:'Restore to library',exact:true}).click();
   await page.getByRole('button',{name:'Back to library',exact:true}).click();
   await expect(page.getByRole('button',{name:/The Azure Archive/})).toBeVisible();
@@ -171,7 +177,7 @@ test('private journal uses revision-aware transport without writing local browse
   await expect(page.getByRole('status').filter({hasText:'Saved to private cloud.'})).toBeVisible();
   expect(stored.revision).toBe(1);
   await page.reload();
-  await page.getByRole('button',{name:/Cloud test franchise/}).click();
+  await expect(page.getByRole('heading',{name:'Cloud test franchise',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Cloud test franchise',exact:true})).toBeVisible();
   await page.goto('/?local=1');
   await expect(page.getByText('Local journal · not signed in',{exact:true})).toBeVisible();
@@ -192,6 +198,7 @@ test('favourites and collection management preserve the franchise and its histor
   await page.getByLabel('Collection name',{exact:true}).fill('Renamed collection');
   await page.getByRole('button',{name:'Save collection',exact:true}).click();
   await page.getByRole('button',{name:/The Azure Archive/}).click();
+  await page.getByText('Personal notes, tags & collections',{exact:true}).click();
   await expect(page.getByRole('checkbox',{name:'Renamed collection'})).toBeVisible();
   await page.getByRole('checkbox',{name:'Renamed collection'}).check();
   page.once('dialog',dialog=>dialog.accept());
@@ -230,13 +237,15 @@ test('personal workbook merges every worksheet, detects yellow and resolves conf
  await panel.getByRole('button',{name:'Import all 2 titles'}).click();
   await page.getByRole('button',{name:/Fictional Arc/}).click();
  await expect(page.getByRole('heading',{name:'Fictional Arc',exact:true})).toBeVisible();
+ await page.getByText('Personal notes, tags & collections',{exact:true}).click();
  await expect(page.getByLabel('Edit Romance Tag')).toHaveValue('yes');
  await expect(page.getByRole('button',{name:'Remove from favourites',exact:true})).toBeVisible();
  await expect(page.getByLabel('Comment',{exact:true})).toHaveValue('Synthetic note');
  await page.getByRole('button',{name:'Save library',exact:true}).click();
  await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
  await page.reload();
-  await page.getByRole('button',{name:/Fictional Arc/}).click();
+  await expect(page.getByRole('heading',{name:'Fictional Arc',exact:true})).toBeVisible();
+  await page.getByText('Personal notes, tags & collections',{exact:true}).click();
  await expect(page.getByLabel('Edit Romance Tag')).toHaveValue('yes');
  await expect(page.getByRole('button',{name:'Favourites (1)',exact:true})).toBeVisible();
 });
@@ -349,4 +358,31 @@ test('missing cover recovery uses the selected TV reference and saves only eligi
   await expect(page.getByRole('button',{name:/Open Harbour notes/})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Find missing covers'})).toHaveCount(0);
   expect(writes).toBe(1);expect(queries).toBe(1);
+});
+
+test('detail links survive browser history and refresh and hide secondary controls',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:/The Azure Archive/}).click();
+  await expect(page).toHaveURL(/#anime=anime%3Aazure-archive$/);
+  await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
+  await expect(page.getByLabel('My rating',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Personal tags (comma-separated)')).not.toBeVisible();
+  await expect(page.getByRole('button',{name:'Move to archive'})).not.toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
+  await page.goto('/#anime=unavailable');
+  await expect(page.getByRole('heading',{name:'Anime unavailable'})).toBeVisible();
+  await page.getByRole('button',{name:'Back to catalogue'}).click();
+  await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();
+});
+test('private detail link cannot display content without authorisation',async({page})=>{
+  await page.route('**/api/library',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":"sign-in required"}'}));
+  await page.goto('/?private=1#anime=anime%3Aazure-archive');
+  await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'The Azure Archive'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'+ Add anime'})).toHaveCount(0);
 });

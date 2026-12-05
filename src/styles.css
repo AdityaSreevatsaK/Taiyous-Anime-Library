@@ -237,3 +237,38 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
   .filter-search { flex:1 1 100%;order:-1; }
   .view-toggle button { padding:.3rem .65rem; }
 }
+
+/* Editorial information view, using the existing library palette and artwork. */
+.masthead-compact{padding:clamp(14px,2vw,24px)}
+.masthead-compact .headline h1{font-size:clamp(1.6rem,3vw,2.5rem);margin:4px 0}
+.detail{max-width:1160px;background:linear-gradient(145deg,#1c2b3c,#142131);padding:clamp(16px,3vw,38px)}
+.detail-content{min-width:0;display:grid;gap:18px}
+.detail-content>.archive-action:first-child{justify-self:start}
+.detail-hero{display:grid;grid-template-columns:minmax(110px,230px) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start;margin-top:0}
+.detail-art{min-width:0;aspect-ratio:2/3;overflow:hidden;border-radius:12px;background:#101b29;box-shadow:0 10px 30px #070d1666}
+.detail-art .detail-cover{width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}
+.detail-art-placeholder{display:grid;place-content:center;text-align:center;padding:1rem;height:100%;font-size:.85rem;color:#afbdca}
+.detail-overview{min-width:0}
+.detail-overview h2{font-weight:500;font-size:clamp(1.8rem,3.7vw,3.2rem);margin:.45rem 0 .7rem}
+.detail-facts{display:flex;flex-wrap:wrap;gap:.55rem 1rem;font-size:.9rem;color:#c1cbd8}
+.detail-hero .genre-tags{margin:.8rem 0}
+.detail-hero .genre-tags span{border:0;background:#29394b;font-size:.75rem}
+.detail-hero .synopsis{font-size:1rem;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere;margin:.8rem 0}
+.detail-personal-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:1rem 0}
+.detail-personal-controls label{display:grid;gap:.4rem;color:#cbd6e2;font-size:.8rem;font-weight:600;min-width:0}
+.detail-personal-controls select{width:100%;min-width:0}
+.detail-hero .stats{margin:0;padding:1rem 0}
+.detail-hero .stats strong{font-size:clamp(1.25rem,2.6vw,2rem);overflow-wrap:anywhere}
+.disclosure{border:1px solid #43566b;border-radius:10px;padding:0 14px;min-width:0}
+.disclosure>summary{cursor:pointer;font-weight:600;color:#e7be81;padding:14px 0;min-height:44px}
+.disclosure[open]{padding-bottom:14px}
+.disclosure .notes-grid{padding-top:.5rem}
+.disclosure a{color:#edcb95;overflow-wrap:anywhere}
+.detail-content .notes-section{margin:0;border-top:1px solid #43566b}
+.detail-content .episodes-heading p{margin:0}
+.seasons .season-maintenance{margin:10px 12px;border-color:#3c4c5e}
+.seasons .season-maintenance>summary{font-size:.8rem;padding:10px;background:#182638}
+.background-tools{margin:1.5rem 0}
+.series-title{font-weight:600}
+@media(max-width:620px){.detail-hero{grid-template-columns:minmax(0,1fr)}.detail-art{width:min(44%,170px);justify-self:center}.detail-overview h2{font-size:1.9rem}.detail-hero .stats{gap:.5rem}.detail-hero .stats span{overflow-wrap:anywhere}}
+@media(max-width:360px){.detail-personal-controls{grid-template-columns:1fr}}
