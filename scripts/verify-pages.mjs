@@ -4,6 +4,10 @@ import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {chromium} from '@playwright/test';
+import {entries,initialProgress,collections} from '../src/data/catalogue.ts';
+
+const fixtureImages=new Map(entries.slice(0,2).map((_,i)=>['https://static.tvmaze.com/uploads/images/fictional-'+i+'.webp',readFileSync('public/art/landscape-'+i+'.webp')]));
+const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:entries.map((entry,i)=>({...entry,artwork:i<2?{url:[...fixtureImages.keys()][i],source:'Fictional fixture',licence:'Synthetic test art',attribution:'Local test fixture'}:undefined,metadataSources:i===0?[{provider:'tvmaze',externalId:1,retrievedAt:'2026-01-01',communityRating:8.5,listedEpisodeCount:7}]:undefined})),progress:initialProgress,collections,seasonAnnotations:[]};
 
 const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
 const production='https://taiyous-anime-library.pages.dev';
@@ -50,7 +54,7 @@ for(let i=0;i<18;i++){
   }catch(error){lastError=error;if(i<17)await sleep(10000);}
 }
 if(lastError)throw lastError;
-const evidence={origin,commit:event.pull_request?.head.sha??process.env.GITHUB_SHA,htmlSha256:hash(html),assets:assetEvidence,authStatus,viewports:[]};
+const evidence={origin,commit:event.pull_request?.head.sha??process.env.GITHUB_SHA,htmlSha256:hash(html),assets:assetEvidence,authStatus,viewports:[],privateFixture:true};
 const browser=await chromium.launch();
 try{
   // The public fictional demo and mocked private journal share the actual deployed JS/CSS.
@@ -61,19 +65,27 @@ try{
       await context.route('**/*',async route=>{
         const req=route.request();
         if(req.method()!=='GET')return route.abort();
+        if(fixtureImages.has(req.url()))return route.fulfill({contentType:'image/webp',body:fixtureImages.get(req.url())});
         if(!req.url().startsWith(origin+'/'))return route.abort();
-        if(new URL(req.url()).pathname.startsWith('/api/'))return route.abort();
+        const path=new URL(req.url()).pathname;
+        if(path==='/api/library')return route.fulfill({json:fixture});
+        if(path.startsWith('/api/'))return route.abort();
         return route.continue();
       });
       const page=await context.newPage();
-      await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+      await page.goto(origin+'/?private=1',{waitUntil:'networkidle'});
       await page.getByRole('heading',{name:'Browse your catalogue'}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Catalogue overflow at '+width);
-      await page.screenshot({path:output+'/catalogue-'+width+'.png'});
+      await page.locator('.cover-image').first().waitFor();
+      await page.evaluate(()=>Promise.all([...document.images].filter(i=>i.loading!=='lazy'||i.getBoundingClientRect().top<innerHeight).map(i=>i.decode().catch(()=>{}))));
+      assert.ok(await page.locator('.cover-image').first().evaluate(i=>i.naturalWidth>0),'Fixture cover did not load');
+      await page.screenshot({path:output+'/catalogue-'+width+'.png',animations:'disabled'});
       await page.getByRole('link',{name:/The Azure Archive/}).click();
       await page.getByRole('heading',{name:'The Azure Archive',exact:true}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Detail overflow at '+width);
-      await page.screenshot({path:output+'/detail-'+width+'.png'});
+      await page.locator('.detail-cover').evaluate(i=>i.decode());
+      assert.ok(await page.locator('.detail-cover').evaluate(i=>i.naturalWidth>0),'Detail artwork did not load');
+      await page.screenshot({path:output+'/detail-'+width+'.png',animations:'disabled'});
       await page.reload();
       await page.getByRole('heading',{name:'The Azure Archive',exact:true}).waitFor();
       await page.getByRole('button',{name:'Back to catalogue'}).click();

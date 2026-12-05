@@ -343,7 +343,7 @@ export default function App() {
           <button className="archive-action" onClick={closeDetail}>← Back to catalogue</button>
           <div className="detail-top detail-hero">
             <div className="detail-art">
-              <CoverImage key={selected.artwork?.url??selected.id} url={cloudMode?safePoster(selected.artwork?.url):undefined} title={selected.title} detail/>
+              <CoverImage key={selected.artwork?.url??selected.id} url={cloudMode?safePoster(selected.artwork?.url):!persistentMode&&entries.some(e=>e.id===selected.id)?'/art/landscape-'+entries.findIndex(e=>e.id===selected.id)+'.webp':undefined} title={selected.title} detail/>
             </div>
             <div className="detail-overview">
               <p className="eyebrow">ANIME JOURNAL{archivedIds.has(selected.id)?' · ARCHIVED':''}</p>
