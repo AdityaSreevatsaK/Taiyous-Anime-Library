@@ -29,11 +29,19 @@ async function previewOrigin(){
   const comments=await response.json();
   const match=comments.filter(c=>c.user?.login==='cloudflare-workers-and-pages[bot]'&&c.body?.includes('<code>'+pr.head.sha.slice(0,7)+'</code>')&&c.body?.includes('Deploy successful!')).at(-1);
   const url=match?.body.match(/https:\/\/[a-z0-9-]+\.taiyous-anime-library\.pages\.dev/);
-  if(!url)throw new Error('Exact commit preview not ready');
+  if(!url){
+    const report=comments.filter(c=>c.user?.login==='cloudflare-workers-and-pages[bot]'&&c.body?.includes('<code>'+pr.head.sha.slice(0,7)+'</code>')).at(-1);
+    const status=report?.body?.match(/<strong>Status:<\/strong><\/td>\s*<td>([\s\S]*?)<\/td>/)?.[1]?.replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').trim();
+    throw new Error('Exact commit preview not ready: '+pr.head.sha.slice(0,7)+'; '+(status??'no matching deployment status yet'));
+  }
   return url[0];
 }
 let origin,assetEvidence,authStatus,lastError;
-for(let i=0;i<18;i++){
+// Allow delayed Pages Git builds after provider incidents, but never skip exact asset checks.
+const deadline=Date.now()+12*60*1000;
+let attempt=0;
+while(Date.now()<deadline){
+  attempt++;
   try{
     origin=await previewOrigin();
     const response=await request(origin+'/');
@@ -73,7 +81,11 @@ for(let i=0;i<18;i++){
     assert.ok(event.pull_request?[403,503].includes(foreignOrigin.status):foreignOrigin.status===403,'Cross-origin write must be rejected');
     writeFileSync(output+'/security.json',JSON.stringify({appHeaders:true,apiNoStore:true,apiCsp:true,signedOutRead:authStatus,signedOutWrite:sameOrigin.status,crossOriginWrite:foreignOrigin.status},null,2)+'\n');
     lastError=undefined;break;
-  }catch(error){lastError=error;if(i<17)await sleep(10000);}
+  }catch(error){
+    lastError=error;
+    console.log('Pages verification attempt '+attempt+': '+(error instanceof Error?error.message:String(error)));
+    if(Date.now()<deadline)await sleep(Math.min(15000,deadline-Date.now()));
+  }
 }
 if(lastError)throw lastError;
 const evidence={origin,commit:event.pull_request?.head.sha??process.env.GITHUB_SHA,htmlSha256:hash(html),assets:assetEvidence,authStatus,viewports:[],privateFixture:true};
