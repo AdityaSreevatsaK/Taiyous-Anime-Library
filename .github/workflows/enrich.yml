@@ -1,6 +1,14 @@
 name: Enrich existing anime catalogue
 on:
   workflow_dispatch:
+  # Revalidate the existing owner-authorised enrichment after relevant master changes.
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/enrich.yml'
+      - 'scripts/enrich-catalogue.mjs'
+      - 'scripts/anime-reference.mjs'
+      - 'src/domain/animeReference.ts'
   schedule:
     - cron: '37 2 * * *'
 permissions:

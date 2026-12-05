@@ -136,7 +136,6 @@ test('native XLSX import selects the intended worksheet and saves an independent
   await expect(page.getByRole('link',{name:/First fictional anime/})).toHaveCount(0);
   await page.getByRole('link',{name:/Second fictional anime/}).click();
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('9');
-  await page.getByRole('button',{name:'Save library'}).click();
   await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
 });
 
@@ -173,7 +172,6 @@ test('private journal uses revision-aware transport without writing local browse
   await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
   await page.getByLabel('Anime title',{exact:true}).fill('Cloud test franchise');
   await page.getByRole('button',{name:'Create anime',exact:true}).click();
-  await page.getByRole('button',{name:'Save library',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Saved to private cloud.'})).toBeVisible();
   expect(stored.revision).toBe(1);
   await page.reload();
@@ -214,7 +212,6 @@ test('stale cloud saves preserve a draft and allow an explicit reload',async({pa
   await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
   await page.getByLabel('Anime title',{exact:true}).fill('Unsaved fictional draft');
   await page.getByRole('button',{name:'Create anime',exact:true}).click();
-  await page.getByRole('button',{name:'Save library',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Recover unsaved changes'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Unsaved fictional draft'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Export unsaved draft'})).toBeVisible();
@@ -241,8 +238,8 @@ test('personal workbook merges every worksheet, detects yellow and resolves conf
  await expect(page.getByLabel('Edit Romance Tag')).toHaveValue('yes');
  await expect(page.getByRole('button',{name:'Remove from favourites',exact:true})).toBeVisible();
  await expect(page.getByLabel('Comment',{exact:true})).toHaveValue('Synthetic note');
- await page.getByRole('button',{name:'Save library',exact:true}).click();
  await expect(page.getByRole('status').filter({hasText:'Saved on this device.'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Save library',exact:true})).toBeDisabled();
  await page.reload();
   await expect(page.getByRole('heading',{name:'Fictional Arc',exact:true})).toBeVisible();
   await page.getByText('Personal notes, tags & collections',{exact:true}).click();
@@ -395,4 +392,19 @@ test('catalogue cards expose native private-mode links and clear filters',async(
   await expect(card).toHaveCount(0);
   await page.getByRole('button',{name:'Clear filters'}).click();
   await expect(card).toBeVisible();
+});
+
+
+test('large catalogues render a bounded batch and search all titles',async({page})=>{
+  const saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:Array.from({length:125},(_,i)=>({kind:'anime',id:'batch-'+i,title:'Fictional '+String(i).padStart(3,'0'),aliases:[],genres:[],synopsis:'',seasons:[]})),progress:[],seasonAnnotations:[],collections:[]};
+  await page.route('**/api/library',route=>route.fulfill({json:saved}));
+  await page.goto('/?private=1');
+  await expect(page.locator('.series-card')).toHaveCount(60);
+  await expect(page.getByText('60 of 125 shown')).toBeVisible();
+  await page.getByRole('button',{name:'Show more anime (65 remaining)'}).click();
+  await expect(page.locator('.series-card')).toHaveCount(120);
+  await expect(page.getByRole('link',{name:/Fictional 060/})).toBeFocused();
+  await page.getByRole('searchbox').fill('Fictional 124');
+  await expect(page.locator('.series-card')).toHaveCount(1);
+  await expect(page.getByRole('link',{name:/Fictional 124/})).toBeVisible();
 });

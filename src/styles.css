@@ -287,3 +287,9 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
 .action-menu{max-width:min(90vw,280px)}
 .action-menu button{text-align:left}
 @media(max-width:650px){.masthead .topline{flex-wrap:wrap}.demo-pill{flex-wrap:wrap}.action-menu{position:static;min-width:0;width:100%}.library-actions[open]{flex-basis:100%}}
+
+/* Keyboard bypass and bounded catalogue browsing. */
+.skip-link{position:fixed;top:12px;left:12px;z-index:20;transform:translateY(-160%);background:#172536;color:#f4efe7;padding:12px 18px;border:1px solid #e7be81;border-radius:8px}
+.skip-link:focus{transform:none}
+.catalogue-more{display:flex;justify-content:center;margin:20px 0 0}
+.catalogue-more button{min-height:44px;border:1px solid #69798d;background:#213248;border-radius:8px;padding:10px 18px;color:#f4efe7}

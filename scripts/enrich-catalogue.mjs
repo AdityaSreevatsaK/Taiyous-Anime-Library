@@ -20,6 +20,9 @@ async function query(sql, params) {
   return data.result[0];
 }
 const reference = indexRecords(JSON.parse(gunzipSync(readFileSync('public/reference/anime-2026-27.json.gz'))));
+// Validate the intended owner before treating an empty result as a successful run.
+const owner=(await query('SELECT revision FROM anime_library WHERE owner_subject=?',[HF_OWNER_SUBJECT])).results;
+if(owner.length!==1)throw new Error('Configured owner journal was not found. No changes made.');
 // Project only metadata required for matching. Personal fields never leave D1.
 const rows = (await query(`SELECT revision, e.key AS idx,
   e.value ->> '$.title' AS title, e.value -> '$.aliases' AS aliases,
@@ -27,7 +30,8 @@ const rows = (await query(`SELECT revision, e.key AS idx,
   e.value ->> '$.artwork.url' AS artwork, e.value ->> '$.metadataSources[#-1].externalId' AS provider
   FROM anime_library, json_each(snapshot,'$.entries') e WHERE owner_subject=?
   AND NOT EXISTS (SELECT 1 FROM json_each(snapshot,'$.archivedAnimeIds') a WHERE a.value=e.value ->> '$.id')`,[HF_OWNER_SUBJECT])).results;
-let revision=rows[0]?.revision;
+let revision=owner[0].revision;
+if(rows.some(row=>row.revision!==revision))throw new Error('Revision changed during catalogue read. No changes made.');
 let updated=0;
 for (const row of rows) {
   const changes=[];
@@ -59,4 +63,4 @@ for (const row of rows) {
   if(result.meta.changes!==1) throw new Error('Revision changed or snapshot size limit reached. Stopped before overwriting.');
   revision++; updated++;
 }
-console.log('Catalogue entries enriched:',updated);
+console.log('Catalogue entries checked:',rows.length,'; enriched:',updated);
