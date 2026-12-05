@@ -26,3 +26,6 @@ Use the approved Taiyou dark sun mark from the Novel Library as a locally hosted
 
 
 The catalogue retains its cinematic banner; the detail view uses a compact linked wordmark and connection pill, matching the Novel Library's smaller details header without duplicating its implementation. Genre chips browse the complete catalogue by genre. Focus is not forced on initial page load; the skip link is available from the first keyboard Tab and client navigation restores focus. The existing navy/amber palette is retained.
+
+## Catalogue polish (5 December 2026)
+Follow the Novel Library's compact cloud icon and expandable settings rather than a persistent connection pill. Sign out and manual save reside in Cloud settings; add/import/collections/archive/metadata/export reside in Master controls. Preserve autosave, explicit conflict recovery and keyboard/outside-click dismissal. Put inline genre/sort and extra filters on the left, separated grid/list controls on the right. Status-shelf navigation is not an extra filter. Missing and failed images render deterministic, branded title jackets with an explicit generic-cover label, without inventing provider artwork or mutating metadata. A locally hosted shared Taiyou sun SVG is declared as favicon. Raw provider scores are retained; display only at most one decimal.

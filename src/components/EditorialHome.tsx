@@ -2,6 +2,7 @@ import {useMemo,useState,type MouseEvent} from 'react';
 import type {AnimeEntry,AnimeProgress,AnimeCollection,AnimeWatchStatus} from '../domain/types';
 import {curateHome} from '../domain/homeCuration';
 import {safePoster} from '../domain/metadata';
+import {TitleCover} from './CoverImage';
 import {emptyProgress,summariseProgress} from '../domain/progress';
 import {detailUrl,shelfUrl,genreUrl,collectionUrl} from '../domain/libraryRoutes';
 import './editorial-home.css';
@@ -14,7 +15,7 @@ interface Props {
 const statusLabel=(status?:AnimeWatchStatus)=>status==='watching'?'Watching':status==='completed'?'Completed':status==='paused'?'On hold':status==='dropped'?'Dropped':'Plan to watch';
 function HomePoster({entry}:{entry:AnimeEntry}){
  const url=safePoster(entry.artwork?.url);const [failed,setFailed]=useState(false);
- return <span className="home-poster">{url&&!failed?<img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>:<span>No cover available</span>}</span>;
+ return <span className="home-poster">{url&&!failed?<img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>:<TitleCover title={entry.title}/>}</span>;
 }
 export function EditorialHome({entries,progress,collections,onOpen,onBrowse,onGenre,onCollection}:Props){
  const [seed]=useState(()=>Math.floor(Math.random()*0xffffffff)||1);

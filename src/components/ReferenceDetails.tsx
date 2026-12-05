@@ -1,3 +1,4 @@
+import {displayScore} from '../domain/displayScore';
 import {useDeferredValue,useEffect,useMemo,useState} from 'react';
 import {loadReference} from '../domain/animeReference';
 import {detailMetadata} from '../domain/metadataClient';
@@ -17,7 +18,7 @@ export function ReferenceDetails({entry,link,finishReview}:{entry:AnimeEntry;lin
   const candidates=useMemo(()=>open&&index?index.suggest(deferredQuery):[],[open,index,deferredQuery]);
   const source=entry.metadataSources?.at(-1);
   return <section className="metadata-panel"><h3>Anime reference</h3>
-    {record&&<><p>{[record.format,record.year,record.episodes?record.episodes+' episodes':null,record.score?'Community '+record.score+'/10':null,...record.studios].filter(Boolean).join(' · ')}</p>
+    {record&&<><p>{[record.format,record.year,record.episodes?record.episodes+' episodes':null,displayScore(record.score)!==undefined?'Community '+displayScore(record.score)+'/10':null,...record.studios].filter(Boolean).join(' · ')}</p>
       {record.related.length>0&&<details><summary>Related titles ({record.related.length})</summary><ul>{record.related.map(id=>{const r=index!.records[id]!;return <li key={id}>{r.title} · {r.format} {r.year}</li>;})}</ul></details>}</>}
     <details open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>{record?'Change reference match':'Find reference match'}</summary>
       <label>Title or alternative name <input value={query} onChange={e=>setQuery(e.target.value)}/></label>

@@ -38,3 +38,5 @@ In **Review uncertain matches**, use **Recheck unresolved titles** to apply newl
 
 ### Bookmarkable navigation
 Home (`/`), All Anime (`/all-anime`), Currently Watching (`/currently-watching`), Plan to Watch (`/plan-to-watch`), Completed (`/completed`), On Hold (`/on-hold`), Dropped (`/dropped`), Favourites (`/favourites`) and Archive (`/archived`) have native links. `/genres#genre=Fantasy`, `/collections#collection=…` and `/anime#anime=…&title=…` open the exact private view. Filters, search, sort and grid/list mode use client-only fragments so the CDN never receives personal identifiers or search terms. The title label is cosmetic; stable IDs resolve duplicate/renamed titles. Old `/#anime=…` bookmarks still work. OAuth restores validated destinations from short-lived tab storage.
+
+Catalogue controls: Cloud settings (cloud icon) contains sign-out and manual save; Master controls contains add/import/collection/archive/metadata/backup actions. Scores are display-rounded and absent or failed artwork receives a local title jacket, not a fake provider cover.

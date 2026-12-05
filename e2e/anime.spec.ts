@@ -168,7 +168,8 @@ test('private journal uses revision-aware transport without writing local browse
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(stored)});
   });
   await page.goto('/all-anime?private=1');
-  await expect(page.getByText('Private owner journal',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Cloud settings, connected'})).toBeVisible();
+  await page.getByRole('button',{name:'Master controls',exact:true}).click();
   await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
   await page.getByLabel('Anime title',{exact:true}).fill('Cloud test franchise');
   await page.getByRole('button',{name:'Create anime',exact:true}).click();
@@ -209,6 +210,7 @@ test('stale cloud saves preserve a draft and allow an explicit reload',async({pa
   const saved={schemaVersion:1,mediaKind:'anime',revision:2,entries:[],progress:[],seasonAnnotations:[],collections:[]};
   await page.route('**/api/library',route=>route.fulfill({status:route.request().method()==='PUT'?409:200,contentType:'application/json',body:JSON.stringify(route.request().method()==='PUT'?{error:'Revision conflict'}:saved)}));
   await page.goto('/all-anime?private=1');
+  await page.getByRole('button',{name:'Master controls',exact:true}).click();
   await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
   await page.getByLabel('Anime title',{exact:true}).fill('Unsaved fictional draft');
   await page.getByRole('button',{name:'Create anime',exact:true}).click();
@@ -447,7 +449,9 @@ test('offline edits stay in the open tab and save on reconnect',async({page})=>{
   await expect(page.getByText('Offline. Keep this tab open to retain unsaved edits.')).toBeVisible();
   await page.getByLabel('My rating',{exact:true}).selectOption('8');
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
+  await page.getByRole('button',{name:'Cloud settings, offline'}).click();
   await expect(page.getByRole('button',{name:'Save library'})).toBeDisabled();
+  await page.keyboard.press('Escape');
   expect(writes).toBe(0);
   await page.context().setOffline(false);
   await expect.poll(()=>writes).toBe(1);
@@ -510,6 +514,7 @@ test('signed-out root initiates OAuth once, returns to the requested title and a
   await expect(page.getByRole('heading',{name:'Fictional OAuth title',exact:true})).toBeVisible();
   await expect(page).toHaveURL(/\/anime#anime=oauth-fixture&title=fictional-oauth-title$/);
   expect(logins).toBe(1);
+  await page.getByRole('button',{name:'Cloud settings, connected'}).click();
   await page.getByRole('button',{name:'Sign out',exact:true}).click();
   await expect(page.getByText('Signed out.',{exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
@@ -569,6 +574,7 @@ test('empty private journal still offers a route to add and import anime',async(
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Where stories come alive.'})).toBeVisible();
   await page.getByRole('link',{name:'Explore all anime'}).click();
+  await page.getByRole('button',{name:'Master controls',exact:true}).click();
   await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toBeVisible();
   await expect(page.getByText('Your catalogue is empty.',{exact:false})).toBeVisible();
 });
@@ -611,4 +617,41 @@ test('OAuth restores a directly requested private shelf and filter',async({page}
  await expect(page.getByRole('heading',{name:'Fantasy anime',exact:true})).toBeVisible();
  await expect(page).toHaveURL(/\/genres#status=watching&genre=Fantasy$/);
  expect(logins).toBe(1);
+});
+
+test('private catalogue rounds community scores, shows title jackets and keeps tools in disclosures',async({page})=>{
+ const failed='https://static.tvmaze.com/uploads/images/missing-test.jpg';
+ const entries=[{kind:'anime',id:'no-cover',title:'Fictional missing cover',aliases:[],genres:['Fantasy'],synopsis:'',seasons:[],metadataSources:[{provider:'tvmaze',externalId:1,retrievedAt:'2026-01-01',communityRating:7.482727272727273}]},{kind:'anime',id:'broken-cover',title:'Fictional broken cover',aliases:[],genres:['Drama'],synopsis:'',seasons:[],artwork:{url:failed,source:'TVmaze',licence:'Test',attribution:'Test'}}];
+ let writes=0;
+ await page.route('**/api/library',route=>{if(route.request().method()!=='GET')writes++;return route.fulfill({json:{schemaVersion:1,mediaKind:'anime',revision:1,entries,progress:[],collections:[],seasonAnnotations:[]}});});
+ await page.route(failed,route=>route.fulfill({status:404}));
+ await page.goto('/all-anime');
+ await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href','/branding/favicon.svg');
+ const card=page.getByRole('link',{name:/Open Fictional missing cover/});
+ await expect(card).toContainText('Community 7.5/10');
+ await expect(card).not.toContainText('7.482727');
+ await expect(card.locator('.title-cover-name')).toHaveText('Fictional missing cover');
+ await expect(page.getByRole('link',{name:/Open Fictional broken cover/}).locator('.title-cover-name')).toHaveText('Fictional broken cover');
+ await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Sign out',exact:true})).toHaveCount(0);
+ const cloud=page.getByRole('button',{name:'Cloud settings, connected'});
+ await cloud.click();await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(cloud).toBeFocused();
+ const master=page.getByRole('button',{name:'Master controls',exact:true});await master.click();await expect(page.getByRole('button',{name:'Export backup'})).toBeVisible();await page.getByRole('heading',{name:'All Anime',exact:true}).click();await expect(master).toHaveAttribute('aria-expanded','false');
+ for(const width of [320,390,768,1280,1860]){
+   await page.setViewportSize({width,height:900});
+   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   const grid=await page.getByRole('button',{name:'Grid',exact:true}).boundingBox(),list=await page.getByRole('button',{name:'List',exact:true}).boundingBox();
+   expect(grid&&list?list.x-(grid.x+grid.width):0).toBeGreaterThanOrEqual(7);
+   if(width>=1280){const filters=await page.getByLabel('Genre',{exact:true}).boundingBox();expect(grid!.x).toBeGreaterThan(filters!.x+filters!.width);}
+ }
+ await card.click();await expect(page.locator('.detail-facts')).toContainText('7.5/10 community');await expect(page.locator('.detail-art .title-cover-name')).toHaveText('Fictional missing cover');
+ expect(writes).toBe(0);
+});
+test('clearing additional private filters preserves the active watch shelf',async({page})=>{
+ await page.route('**/api/library',route=>route.fulfill({json:{schemaVersion:1,mediaKind:'anime',revision:0,entries:[],progress:[],collections:[],seasonAnnotations:[]}}));
+ await page.goto('/plan-to-watch');
+ await expect(page.getByRole('button',{name:'Clear filters'})).toHaveCount(0);
+ await page.getByText('Filters and sorting').click();await page.getByLabel('Cover artwork').selectOption('missing');
+ await expect(page.getByRole('button',{name:'Clear filters'})).toBeVisible();
+ await page.getByRole('button',{name:'Clear filters'}).click();await expect(page).toHaveURL(/\/plan-to-watch$/);await expect(page.getByRole('button',{name:'Clear filters'})).toHaveCount(0);
 });
