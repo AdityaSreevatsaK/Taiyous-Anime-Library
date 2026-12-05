@@ -418,3 +418,61 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
 .cards-list .title-cover-edition{display:none}
 @media(max-width:750px){.private-shell .topline{gap:10px}.private-shell .cloud-menu{margin-left:auto}.cloud-menu .header-menu-panel{left:auto;right:0}.private-shell .global-anime-search{width:100%;margin:0}.private-shell .journal-navigation{padding:0 5px;gap:4px}.private-shell .master-menu .header-menu-trigger{font-size:11px;padding:6px 8px}.private-shell .browse-tools{gap:8px}.primary-filters{width:100%;gap:8px}.compact-filter{flex:1 1 100px}.compact-filter select{width:100%;max-width:100%}.private-shell .view-toggle button{padding:7px 9px;font-size:11px}.private-shell .filter-panel summary{padding:8px 9px;font-size:11px}.private-shell .filter-panel[open]{order:4}.private-shell .journal-announcement{max-width:calc(100vw - 28px)}}
 @media(max-width:390px){.private-shell .view-toggle button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.private-shell .view-toggle button{min-width:42px}.header-menu-panel{width:min(270px,calc(100vw - 44px))}}
+
+/* Editorial detail: full-width artwork-led hero, separate information and episode panels. */
+.private-shell .detail:has(.editorial-detail){max-width:none;margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+.editorial-detail{gap:22px}
+.editorial-detail .detail-hero{position:relative;isolation:isolate;overflow:hidden;grid-template-columns:minmax(140px,clamp(170px,20vw,300px)) minmax(0,1fr);align-items:center;gap:clamp(22px,4vw,64px);padding:clamp(25px,4vw,66px);min-height:340px;border:1px solid #43566b;border-radius:14px;background:linear-gradient(125deg,#13243b 0%,#283a4f 50%,#766044 100%);box-shadow:0 14px 32px #070d164d}
+.detail-hero-backdrop{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+.detail-hero-backdrop img{width:100%;height:100%;object-fit:cover;object-position:center 35%;filter:blur(25px) saturate(.8);opacity:.62;transform:scale(1.12)}
+.editorial-detail .detail-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,#101b2de0 0%,#101b2dba 28%,#101b2de8 68%,#101b2d99);pointer-events:none}
+.editorial-detail .detail-art{width:100%;justify-self:center;border-radius:8px;box-shadow:0 12px 35px #03070caa;max-width:300px}
+.editorial-detail .detail-overview{min-width:0}
+.editorial-detail .detail-overview h2{font:500 clamp(2.25rem,4.2vw,4.3rem)/1.04 Georgia,serif;letter-spacing:-.025em;color:#fff4df;margin:12px 0 18px}
+.editorial-detail .detail-facts{gap:10px 17px;font-size:13px;color:#e2e6ed}
+.hero-watch-status{color:#addec0}
+.editorial-detail .genre-tags{gap:8px;margin:16px 0}
+.editorial-detail .genre-tags a{background:#101c2dcf;border-color:#ffffff42;color:#f2e1c4}
+.editorial-detail .detail-personal-controls{max-width:620px;gap:14px;margin-bottom:0}
+.editorial-detail .detail-personal-controls select{background:#142235;border:1px solid #6a7788}
+.editorial-detail .favourite-action{margin:6px 0}
+.detail-editorial-columns{width:min(100%,1480px);margin:auto;display:grid;grid-template-columns:minmax(260px,.78fr) minmax(0,1.4fr);align-items:start;gap:clamp(15px,2vw,26px)}
+.detail-sidebar,.detail-main-column{min-width:0;display:grid;gap:18px;align-content:start}
+.anime-info-panel{min-width:0;padding:clamp(18px,2.1vw,28px);border:1px solid #43566b;border-radius:12px;background:linear-gradient(145deg,#1a293b,#142131)}
+.panel-overline{font-size:10px;letter-spacing:.15em;font-weight:700;color:#d7bd88;margin:0 0 10px}
+.anime-info-panel h3{font:500 clamp(23px,2.25vw,31px)/1.16 Georgia,serif;color:#f4efe7;margin:0 0 16px}
+.anime-info-panel p{color:#c5d1df;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.progress-status{font-size:14px;font-weight:650;color:#e4c88f;margin-bottom:12px}
+.progress-amount{font:500 38px Georgia,serif;color:#e7be81}
+.progress-amount small{font:500 17px Georgia,serif;color:#c5d1df}
+.progress-panel progress{width:100%;height:8px;display:block;margin:12px 0;accent-color:#e7be81}
+.detail-info-panel dl{margin:0}
+.detail-info-panel dl>div{display:flex;justify-content:space-between;align-items:start;gap:16px;padding:12px 0;border-bottom:1px solid #43566b}
+.detail-info-panel dl>div:last-child{border:0;padding-bottom:0}
+.detail-info-panel dt{font-size:12px;color:#bdc9d9;flex-shrink:0}
+.detail-info-panel dd{font-size:12px;color:#f4efe7;margin:0;text-align:right;overflow-wrap:anywhere}
+.editorial-detail .synopsis-panel .synopsis{font:16px/1.8 Georgia,serif;margin:0;color:#e0e7ed;white-space:pre-line}
+.editorial-detail .detail-sidebar .disclosure{background:#172536;padding-inline:18px}
+.editorial-detail .detail-sidebar .notes-grid{grid-template-columns:1fr;gap:14px}
+.editorial-detail .detail-sidebar .compact-form{grid-template-columns:1fr}
+.editorial-detail .detail-sidebar .tags-row{flex-wrap:wrap}
+.editorial-detail .detail-sidebar .tags-row input{flex:1 1 100%;min-width:0}
+.series-guide-summary{display:flex;gap:10px;flex-wrap:wrap;color:#e4c88f;font-size:13px;margin-bottom:14px}
+.series-guide-summary span+span::before{content:'·';margin-right:10px;color:#b8c5d2}
+.season-guide-rows{border:1px solid #43566b;border-radius:8px;overflow:hidden}
+.season-guide-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:13px;padding:16px 14px;background:#19283b}
+.season-guide-row+.season-guide-row{border-top:1px solid #43566b}
+.season-guide-number{font:italic 20px Georgia,serif;color:#d5b17b}
+.season-guide-row strong{display:block;font-size:14px;overflow-wrap:anywhere}
+.season-guide-row small{display:block;margin-top:6px;font-size:11px;line-height:1.5;color:#c1cbd8}
+.season-guide-count{font-size:13px;color:#f0ddbb;text-align:right}
+.season-guide-note{margin:14px 0 0}
+.guide-sources{margin-top:13px;font-size:12px;color:#d5b17b}
+.guide-sources summary{cursor:pointer;padding:7px 0}
+.guide-sources a{display:block;color:#e4c88f;overflow-wrap:anywhere;padding:6px 0}
+.editorial-detail .tracking-panel .episodes-heading{margin-bottom:16px}
+.editorial-detail .tracking-panel>.disclosure{margin-top:14px}
+.editorial-detail .detail-return{width:min(100%,1480px);margin:auto}
+.editorial-detail .detail-return .archive-action{font-size:12px}
+@media(max-width:850px){.detail-editorial-columns{grid-template-columns:1fr}.detail-main-column{grid-row:1}.detail-sidebar{grid-row:2}.editorial-detail .detail-hero{grid-template-columns:minmax(115px,180px) minmax(0,1fr);gap:22px;padding:24px}.editorial-detail .detail-overview h2{font-size:clamp(1.9rem,4.6vw,3rem)}}
+@media(max-width:540px){.editorial-detail .detail-hero{grid-template-columns:1fr;padding:22px 18px;gap:20px}.editorial-detail .detail-art{max-width:170px}.editorial-detail .detail-overview h2{font-size:2rem}.editorial-detail .detail-personal-controls{grid-template-columns:1fr}.season-guide-row{grid-template-columns:25px minmax(0,1fr) auto;gap:8px;padding:13px 10px}.season-guide-count{font-size:11px}.season-guide-row strong{font-size:13px}.anime-info-panel{padding:17px 14px}.editorial-detail .detail-sidebar .disclosure{padding-inline:14px}}

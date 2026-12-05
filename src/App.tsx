@@ -23,6 +23,8 @@ import {journalMode,pendingSignIn,rememberSignIn,clearSignIn,autoSignInAllowed,s
 import {EditorialHome} from './components/EditorialHome';
 import {displayScore} from './domain/displayScore';
 import {HeaderMenu,UiIcon} from './components/HeaderMenu';
+import {seasonGuide,seasonCount} from './domain/seasonGuide';
+import {SeasonGuidePanel} from './components/SeasonGuide';
 import './styles.css';
 
 const statuses: AnimeWatchStatus[] = ['planned', 'watching', 'paused', 'completed', 'dropped'];
@@ -254,7 +256,8 @@ export default function App() {
   const summary = selected && current ? summariseProgress(selected, current) : undefined;
   const selectedReference=selected?.reference202627===undefined?undefined:reference?.records[selected.reference202627];
   const selectedSource=selected?.metadataSources?.at(-1);
-  const regularTotal=selected?.seasons.length?summary?.expectedRegular??null:null;
+  const guide=selected?seasonGuide(selected,selectedReference?.episodes):undefined;
+  const guideCount=guide?seasonCount(guide):undefined;
   const communityScore=displayScore(selectedSource?.communityRating??selectedReference?.score??(selected?.reference202627===undefined?undefined:scores[selected.reference202627]??undefined));
   const catalogueHeading=showArchived?'Archived anime':favouritesOnly?'Favourites':collectionFilter?groups.find(g=>g.id===collectionFilter)?.title??'Collection unavailable':genreFilter!=='all'?genreFilter+' anime':statusFilter!=='all'?labelStatus(statusFilter as AnimeWatchStatus):'All Anime';
   useEffect(()=>{document.title=loaded?(selected?'TAL - '+selected.title:detailOpen?'TAL - Anime unavailable':homeOpen?'TAL - Home':'TAL - '+catalogueHeading):'Taiyou’s Anime Library';},[loaded,selected?.title,detailOpen,homeOpen,catalogueHeading]);
@@ -424,22 +427,24 @@ export default function App() {
       </section>}
 
       <section hidden={!detailOpen} className="detail" aria-labelledby="detail-heading">
-        {detailOpen && selected && current && summary ? <div key={selected.id} className="detail-content">
-          <button className="archive-action" onClick={closeDetail}>← Back to catalogue</button>
+        {detailOpen && selected && current && summary && guide ? <div key={selected.id} className="detail-content editorial-detail">
           <div className="detail-top detail-hero">
+            <div className="detail-hero-backdrop" aria-hidden="true">{safePoster(selected.artwork?.url)&&<img key={selected.artwork?.url} src={safePoster(selected.artwork?.url)} alt="" referrerPolicy="no-referrer" decoding="async"/>}</div>
             <div className="detail-art">
               <CoverImage key={selected.artwork?.url??selected.id} url={cloudMode?safePoster(selected.artwork?.url):!persistentMode&&entries.some(e=>e.id===selected.id)?'/art/landscape-'+entries.findIndex(e=>e.id===selected.id)+'.webp':undefined} title={selected.title} detail/>
             </div>
             <div className="detail-overview">
-              <p className="eyebrow">ANIME JOURNAL{archivedIds.has(selected.id)?' · ARCHIVED':''}</p>
+              <p className="eyebrow">ANIME DETAILS{archivedIds.has(selected.id)?' · ARCHIVED':''}</p>
               <h2 tabIndex={-1} id="detail-heading">{selected.title}</h2>
               <div className="detail-facts">
                 {(selected.releaseYear??selectedReference?.year)!==undefined&&<span>{selected.releaseYear??selectedReference?.year}</span>}
                 {selectedReference?.format&&<span>{selectedReference.format}</span>}
                 {communityScore!==undefined&&<span className="gold-text">★ {communityScore}/10 community</span>}
+                {guideCount!==undefined&&<span>{guideCount} {guideCount===1?'season':'seasons'}</span>}
+                {guide.total!==undefined&&<span>{guide.total} episodes{guide.source==='provider'?' listed':guide.source==='reference'?' (reference)':''}</span>}
+                <span className="hero-watch-status">{labelStatus(current.status)}</span>
               </div>
               <div className="genre-tags" aria-label="Browse by genre">{selected.genres.map(genre => cloudMode?<a key={genre} href={genreUrl(genre)} aria-label={'Browse '+genre+' anime'} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();browseGenre(genre);}}}>{genre}</a>:<button type="button" key={genre} aria-label={'Browse '+genre+' anime'} onClick={()=>browseGenre(genre)}>{genre}</button>)}</div>
-              <p className="synopsis">{selected.synopsis||'Synopsis not available.'}</p>
               <button className="archive-action favourite-action" aria-pressed={current.favourite===true} onClick={()=>perform(()=>setFavourite(snapshot,selected.id,!current.favourite,now()))}>{current.favourite?'Remove from favourites':'Add to favourites'}</button>
               <div className="detail-personal-controls">
                 <label htmlFor="watch-status">Watching status<select id="watch-status" value={current.status} onChange={event => changeProgress(selected.id, state => setWatchStatus(state, event.target.value as AnimeWatchStatus, now()))}>{statuses.map(status => <option key={status} value={status}>{labelStatus(status)}</option>)}</select></label>
@@ -450,25 +455,76 @@ export default function App() {
                 </select>
               </label>
               </div>
-              <div className="stats" aria-label="Viewing progress">
-                <div><strong>{selected.seasons.length}</strong><span>Season entries</span></div>
-                <div><strong>{summary.watchedKnown}</strong><span>Episodes watched</span></div>
-                <div><strong>{regularTotal ?? selectedSource?.listedEpisodeCount ?? selectedReference?.episodes ?? 'Unknown'}</strong><span>{regularTotal!==null?'Regular episode total':selectedSource?.listedEpisodeCount!==undefined?'Provider-listed episodes':selectedReference?.episodes!==undefined?'Reference episodes':'Episode total'}</span></div>
-              </div>
             </div>
           </div>
+          <div className="detail-editorial-columns">
+            <aside className="detail-sidebar">
+              <section className="anime-info-panel progress-panel" aria-label="Viewing progress"><div className="panel-overline">YOUR JOURNEY</div><h3>Watching progress</h3>
+                <div className="progress-status">{labelStatus(current.status)}</div>
+                {summary.listedEpisodes>0?<><strong className="progress-amount">{summary.watchedKnown}<small> / {summary.listedEpisodes}</small></strong><progress max={summary.listedEpisodes} value={summary.watchedKnown} aria-label="Tracked episode progress"/><p>Episodes marked watched in your tracking list.</p></>:<p>Individual episode progress has not been recorded. Your watch status is preserved.</p>}
+              </section>
+              <section className="anime-info-panel detail-info-panel"><div className="panel-overline">ANIME INFORMATION</div><h3>Details</h3><dl>
+                <div><dt>Release year</dt><dd>{selected.releaseYear??selectedReference?.year??'Unknown'}</dd></div>
+                <div><dt>Format</dt><dd>{selectedReference?.format??'Unknown'}</dd></div>
+                <div><dt>Seasons</dt><dd>{guideCount??'Unknown'}</dd></div>
+                <div><dt>Episodes</dt><dd>{guide.total??'Unknown'}</dd></div>
+                <div><dt>Community rating</dt><dd>{communityScore!==undefined?communityScore+'/10':'Unrated'}</dd></div>
+                <div><dt>My rating</dt><dd>{current.rating!==undefined?current.rating+'/10':'Unrated'}</dd></div>
+                {current.romance!==undefined&&<div><dt>Romance</dt><dd>{current.romance?'Yes':'No'}</dd></div>}
+                {selectedReference?.studios.length? <div><dt>Studios</dt><dd>{selectedReference.studios.join(', ')}</dd></div>:null}
+              </dl></section>
           <details className="disclosure detail-secondary">
             <summary>More anime information</summary>
             {selected.aliases.length>0&&<p className="aliases">{selected.aliases.join(' · ')}</p>}
             {selectedReference?.studios.length? <p>Studios: {selectedReference.studios.join(', ')}</p>:null}
             {selectedSource&&<p className="season-note"><a href={sourceUrl(selectedSource.externalId)} target="_blank" rel="noreferrer">TVmaze</a> · {selectedSource.listedEpisodeCount??'Unknown'} listed episodes</p>}
-            {selectedSource?.seasonCounts?.map(season=><p className="season-note" key={season.season}>Provider season {season.season}: {season.episodes} listed episodes</p>)}
+            {selectedSource?.seasonCounts?.map(season=><p className="season-note" key={season.season}>Raw provider season {season.season}: {season.episodes} listed episodes</p>)}
             {selected.artwork&&<p className="season-note">Artwork: {selected.artwork.attribution}</p>}
             {cloudMode&&selectedReference&&<p className="season-note"><a href="https://github.com/manami-project/anime-offline-database/releases/tag/2026-27">Anime Offline Database</a> · <a href="https://github.com/manami-project/anime-offline-database/blob/2026-27/LICENSE">ODbL / DbCL</a></p>}
           </details>
+          <details className="notes-section disclosure"><summary>Personal notes, tags &amp; collections</summary>
+            <div className="notes-grid">
+              <label>Rewatch Value<input value={current.rewatchValue??''} maxLength={4096} onChange={e=>changeProgress(selected.id,p=>({...p,rewatchValue:e.target.value||undefined,updatedAt:now()}))}/></label>
+              <label>Ending<input value={current.ending??''} maxLength={4096} onChange={e=>changeProgress(selected.id,p=>({...p,ending:e.target.value||undefined,updatedAt:now()}))}/></label>
+              <label>Romance Tag<select aria-label="Edit Romance Tag" value={current.romance===undefined?'':current.romance?'yes':'no'} onChange={e=>changeProgress(selected.id,p=>({...p,romance:e.target.value===''?undefined:e.target.value==='yes',romanceSource:undefined,updatedAt:now()}))}><option value="">Unspecified</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+              {current.romanceSource&&<p className="season-note">Original romance value: {current.romanceSource}</p>}
+              <label>Personal Opinion
+                <textarea aria-label="Comment" rows={3} maxLength={2000} value={current.comment ?? ''} onChange={event => changeProgress(selected.id, state => updateAnnotations(state, { comment: event.target.value }, new Date().toISOString()))} placeholder="Your thoughts on this story…" />
+              </label>
+              <div className="tags-editor">
+                <label htmlFor="tags">Personal tags (comma-separated)</label>
+                <div className="tags-row"><input id="tags" value={tagDraft} maxLength={250} onChange={event => setTagDraft(event.target.value)} />
+                  <button type="button" className="save-tags" onClick={() => changeProgress(selected.id, state => updateAnnotations(state, { tags: tagDraft.split(',') }, new Date().toISOString()))}>Save tags</button></div>
+              </div>
+              <fieldset className="collections">
+                <legend>Collections</legend>
+                {groups.map(collection => <label key={collection.id}>
+                  <input type="checkbox" checked={current.collectionIds.includes(collection.id)}
+                    onChange={event => changeProgress(selected.id, state => updateAnnotations(state, { collectionIds: event.target.checked
+                      ? [...state.collectionIds, collection.id] : state.collectionIds.filter(id => id !== collection.id) }, new Date().toISOString()))} />
+                  {collection.parentId ? '↳ ' : ''}{collection.title}
+                </label>)}
+              </fieldset>
+              <form className="compact-form collection-form" onSubmit={e=>{e.preventDefault();const form=e.currentTarget,d=new FormData(form);perform(()=>({...snapshot,collections:[...snapshot.collections,{id:newId(),title:String(d.get('collection')??'').trim()}]}));form.reset();}}>
+                <label>New collection<input name="collection" required maxLength={200}/></label><button type="submit">Create collection</button>
+              </form>
+            </div></details>
+          <details className="disclosure detail-maintenance" open={selected.needsMetadataReview===true||undefined}><summary>Manage anime information</summary>
+            <form className="compact-form" key={selected.id+'-rename'} onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);perform(()=>renameAnime(snapshot,selected.id,String(d.get('rename')??'')));}}>
+            <label>Franchise title<input name="rename" defaultValue={selected.title} required maxLength={200}/></label><button type="submit">Rename</button>
+          </form>
+            {cloudMode&&<ReferenceDetails key={selected.id+String(selected.metadataSources?.at(-1)?.externalId)} entry={selected} finishReview={()=>apply({...snapshot,entries:snapshot.entries.map(a=>a.id===selected.id?{...a,needsMetadataReview:false}:a)})} link={id=>apply({...snapshot,entries:snapshot.entries.map(a=>a.id===selected.id?{...a,reference202627:id,needsMetadataReview:false}:a)})}/>}
+          <MetadataTools key={selected.id} snapshot={snapshot} anime={selected} cloudMode={cloudMode} onApply={apply}/>
+            <button className="archive-action" onClick={()=>{perform(()=>setArchived(snapshot,selected.id,!archivedIds.has(selected.id)));closeDetail();}}>{archivedIds.has(selected.id)?'Restore to library':'Move to archive'}</button>
+          </details>
+            </aside>
+            <div className="detail-main-column">
+              <section className="anime-info-panel synopsis-panel"><div className="panel-overline">ABOUT THE STORY</div><h3>Synopsis</h3><p className="synopsis">{selected.synopsis||'Synopsis not available.'}</p></section>
+              <SeasonGuidePanel guide={guide}/>
+              <section className="anime-info-panel tracking-panel" aria-label="Personal episode tracking">
           <div className="episodes-heading">
-            <h3>Seasons & episodes</h3>
-            <p>Tick only the episodes you have watched. Specials and re-releases have their own IDs.</p>
+            <div className="panel-overline">YOUR PERSONAL TRACKING</div><h3>Tracked episodes</h3>
+            <p>{selected.seasons.length?'Tick only the episodes you have watched. Specials and re-releases have their own IDs.':'No individual episodes are tracked yet. The series guide above is independent of your watch history.'}</p>
           </div>
           <div className="seasons" key={selected.id}>
             {selected.seasons.map((season, index) => {
@@ -507,41 +563,10 @@ export default function App() {
           <details className="disclosure"><summary>Add season</summary><form className="compact-form" key={selected.id+'-season'} onSubmit={e=>{e.preventDefault();const form=e.currentTarget,d=new FormData(form),total=String(d.get('total')??'');perform(()=>addSeason(snapshot,selected.id,String(d.get('season')??''),total?Number(total):null,newId,String(d.get('format')) as AnimeFormat));form.reset();}}>
             <label>New season<input name="season" required maxLength={200}/></label><label>Format<select name="format">{formats.map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select></label><label>Episode total<input name="total" type="number" min="0" max="100000"/></label><button type="submit">Add season</button>
           </form></details>
-          <details className="notes-section disclosure"><summary>Personal notes, tags &amp; collections</summary>
-            <div className="notes-grid">
-              <label>Rewatch Value<input value={current.rewatchValue??''} maxLength={4096} onChange={e=>changeProgress(selected.id,p=>({...p,rewatchValue:e.target.value||undefined,updatedAt:now()}))}/></label>
-              <label>Ending<input value={current.ending??''} maxLength={4096} onChange={e=>changeProgress(selected.id,p=>({...p,ending:e.target.value||undefined,updatedAt:now()}))}/></label>
-              <label>Romance Tag<select aria-label="Edit Romance Tag" value={current.romance===undefined?'':current.romance?'yes':'no'} onChange={e=>changeProgress(selected.id,p=>({...p,romance:e.target.value===''?undefined:e.target.value==='yes',romanceSource:undefined,updatedAt:now()}))}><option value="">Unspecified</option><option value="yes">Yes</option><option value="no">No</option></select></label>
-              {current.romanceSource&&<p className="season-note">Original romance value: {current.romanceSource}</p>}
-              <label>Personal Opinion
-                <textarea aria-label="Comment" rows={3} maxLength={2000} value={current.comment ?? ''} onChange={event => changeProgress(selected.id, state => updateAnnotations(state, { comment: event.target.value }, new Date().toISOString()))} placeholder="Your thoughts on this story…" />
-              </label>
-              <div className="tags-editor">
-                <label htmlFor="tags">Personal tags (comma-separated)</label>
-                <div className="tags-row"><input id="tags" value={tagDraft} maxLength={250} onChange={event => setTagDraft(event.target.value)} />
-                  <button type="button" className="save-tags" onClick={() => changeProgress(selected.id, state => updateAnnotations(state, { tags: tagDraft.split(',') }, new Date().toISOString()))}>Save tags</button></div>
-              </div>
-              <fieldset className="collections">
-                <legend>Collections</legend>
-                {groups.map(collection => <label key={collection.id}>
-                  <input type="checkbox" checked={current.collectionIds.includes(collection.id)}
-                    onChange={event => changeProgress(selected.id, state => updateAnnotations(state, { collectionIds: event.target.checked
-                      ? [...state.collectionIds, collection.id] : state.collectionIds.filter(id => id !== collection.id) }, new Date().toISOString()))} />
-                  {collection.parentId ? '↳ ' : ''}{collection.title}
-                </label>)}
-              </fieldset>
-              <form className="compact-form collection-form" onSubmit={e=>{e.preventDefault();const form=e.currentTarget,d=new FormData(form);perform(()=>({...snapshot,collections:[...snapshot.collections,{id:newId(),title:String(d.get('collection')??'').trim()}]}));form.reset();}}>
-                <label>New collection<input name="collection" required maxLength={200}/></label><button type="submit">Create collection</button>
-              </form>
-            </div></details>
-          <details className="disclosure detail-maintenance" open={selected.needsMetadataReview===true||undefined}><summary>Manage anime information</summary>
-            <form className="compact-form" key={selected.id+'-rename'} onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);perform(()=>renameAnime(snapshot,selected.id,String(d.get('rename')??'')));}}>
-            <label>Franchise title<input name="rename" defaultValue={selected.title} required maxLength={200}/></label><button type="submit">Rename</button>
-          </form>
-            {cloudMode&&<ReferenceDetails key={selected.id+String(selected.metadataSources?.at(-1)?.externalId)} entry={selected} finishReview={()=>apply({...snapshot,entries:snapshot.entries.map(a=>a.id===selected.id?{...a,needsMetadataReview:false}:a)})} link={id=>apply({...snapshot,entries:snapshot.entries.map(a=>a.id===selected.id?{...a,reference202627:id,needsMetadataReview:false}:a)})}/>}
-          <MetadataTools key={selected.id} snapshot={snapshot} anime={selected} cloudMode={cloudMode} onApply={apply}/>
-            <button className="archive-action" onClick={()=>{perform(()=>setArchived(snapshot,selected.id,!archivedIds.has(selected.id)));closeDetail();}}>{archivedIds.has(selected.id)?'Restore to library':'Move to archive'}</button>
-          </details>
+              </section>
+            </div>
+          </div>
+        <div className="detail-return"><button className="archive-action" onClick={closeDetail}>← Back to catalogue</button></div>
         </div> : <><h2 id="detail-heading" tabIndex={-1}>Anime unavailable</h2><p className="empty">This title is not in the current catalogue.</p><button className="archive-action" onClick={closeDetail}>Back to catalogue</button></>}
       </section>
     </div>
