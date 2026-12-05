@@ -293,3 +293,24 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
 .skip-link:focus{transform:none}
 .catalogue-more{display:flex;justify-content:center;margin:20px 0 0}
 .catalogue-more button{min-height:44px;border:1px solid #69798d;background:#213248;border-radius:8px;padding:10px 18px;color:#f4efe7}
+
+/* Keep the catalogue's approved cinematic banner; detail pages use a smaller library wordmark. */
+.brand-home{display:inline-flex;align-items:center;gap:10px;min-width:0;text-decoration:none;border-radius:6px;min-height:36px}
+.compact-wordmark{display:none;font:500 clamp(1rem,2.4vw,1.6rem)/1.2 Georgia,serif;color:#f4efe7}
+.compact-wordmark em{color:#e7be81;font-style:italic}
+.masthead-compact{padding:12px clamp(14px,2.2vw,26px);box-shadow:none;background:#172536}
+.masthead-compact::before,.masthead-compact::after{display:none}
+.masthead-compact .compact-wordmark{display:inline}
+.masthead-compact .headline{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.masthead-compact .demo-access{margin:.35rem 0 0;font-size:.76rem}
+.detail-workspace .journal-navigation{margin:.45rem 0 .6rem;padding-bottom:.35rem}
+.detail-workspace .journal-toolbar{gap:7px}
+.detail-workspace .journal-toolbar button{background:transparent;border-color:#53637b;font-size:.82rem;padding:.5rem .7rem}
+.detail-workspace .journal-toolbar button.save-library-action:not(:disabled){background:#e7be81;color:#162232;border-color:#e7be81}
+.detail-workspace .library-actions summary{min-height:44px;display:flex;align-items:center;gap:.35rem;padding:.5rem .7rem;font-size:.82rem}
+.detail-workspace .library-actions summary::before{content:'▸';color:#e7be81}
+.detail-workspace .library-actions[open] summary::before{content:'▾'}
+.detail-hero .genre-tags button{font-size:.78rem;font-family:inherit;color:#e5edf6;background:#29394b;border:1px solid #53677d;border-radius:6px;padding:7px 11px;min-height:36px;cursor:pointer}
+.detail-hero .genre-tags button:hover{color:#f6d49e;border-color:#d1aa72}
+@media(max-width:650px){.masthead-compact .topline{gap:8px}.masthead-compact .brand-home{flex:1 1 auto}.masthead-compact .demo-pill{margin:0;padding:5px 9px;font-size:11px}.masthead-compact .compact-wordmark{font-size:1.1rem}.detail-workspace .journal-toolbar{gap:6px}.detail-workspace .journal-toolbar button,.detail-workspace .library-actions summary{font-size:.76rem;padding:7px 9px}}
+@media(prefers-reduced-motion:reduce){.brand-home,.detail-hero .genre-tags button{transition:none}}

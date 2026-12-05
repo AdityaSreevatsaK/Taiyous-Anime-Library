@@ -23,3 +23,6 @@ Use responsive images, lazy decoding, bounded preloading and virtualised large l
 
 ## Editorial catalogue increment (issue #15)
 Use the approved Taiyou dark sun mark from the Novel Library as a locally hosted asset; no sibling runtime dependency. Cards use native links and show at most two primary genres. Failed or missing private covers display an explicit fallback instead of unrelated decorative artwork. The detail hero uses the existing navy/amber palette; keep season identity and provider counts explicitly distinguished. The connection pill reports actual session/edit state, with visible text in addition to colour. No new theme system is introduced without a separately agreed palette.
+
+
+The catalogue retains its cinematic banner; the detail view uses a compact linked wordmark and connection pill, matching the Novel Library's smaller details header without duplicating its implementation. Genre chips browse the complete catalogue by genre. Focus is not forced on initial page load; the skip link is available from the first keyboard Tab and client navigation restores focus. The existing navy/amber palette is retained.

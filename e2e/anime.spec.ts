@@ -408,3 +408,73 @@ test('large catalogues render a bounded batch and search all titles',async({page
   await expect(page.locator('.series-card')).toHaveCount(1);
   await expect(page.getByRole('link',{name:/Fictional 124/})).toBeVisible();
 });
+
+
+test('detail wordmark, genre browsing and keyboard skip preserve catalogue navigation',async({page})=>{
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link',{name:'Skip to catalogue'})).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeFocused();
+  await page.getByRole('link',{name:/The Azure Archive/}).click();
+  await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeFocused();
+  await expect(page.getByRole('link',{name:"Taiyou's Anime Library catalogue"})).toHaveAttribute('href','/');
+  await page.getByRole('button',{name:'Browse Fantasy anime'}).click();
+  await expect(page.getByRole('link',{name:/The Azure Archive/})).toBeVisible();
+  await expect(page.getByRole('link',{name:/The Clockwork Garden/})).toHaveCount(0);
+  await page.getByRole('link',{name:"Taiyou's Anime Library catalogue"}).click();
+  await expect(page.getByRole('link',{name:/The Clockwork Garden/})).toBeVisible();
+});
+
+test('offline edits stay in the open tab and save on reconnect',async({page})=>{
+  const entry={kind:'anime',id:'offline-fixture',title:'Fictional offline entry',aliases:[],genres:[],synopsis:'',seasons:[]};
+  let saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry],progress:[],seasonAnnotations:[],collections:[]};
+  let writes=0;
+  await page.route('**/api/library',async route=>{
+    if(route.request().method()==='PUT'){
+      const next=route.request().postDataJSON();
+      expect(next.revision).toBe(saved.revision);
+      saved={...next,revision:saved.revision+1};writes++;
+    }
+    await route.fulfill({json:saved});
+  });
+  await page.goto('/?private=1');
+  await page.getByRole('link',{name:/Fictional offline entry/}).click();
+  await page.context().setOffline(true);
+  await expect(page.getByText('Offline. Keep this tab open to retain unsaved edits.')).toBeVisible();
+  await page.getByLabel('My rating',{exact:true}).selectOption('8');
+  await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
+  await expect(page.getByRole('button',{name:'Save library'})).toBeDisabled();
+  expect(writes).toBe(0);
+  await page.context().setOffline(false);
+  await expect.poll(()=>writes).toBe(1);
+  await expect(page.getByText('Saved to private cloud.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
+});
+
+test('a late visibility refresh cannot replace a newer unsaved journal edit',async({page})=>{
+  const entry={kind:'anime',id:'refresh-fixture',title:'Fictional refresh entry',aliases:[],genres:[],synopsis:'',seasons:[]};
+  const initial={schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry],progress:[],seasonAnnotations:[],collections:[]};
+  let hold=false,started=false;
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/library',async route=>{
+    if(route.request().method()==='PUT'){
+      expect(route.request().postDataJSON().progress[0].rating).toBe(8);
+      await route.fulfill({status:409,json:{error:'Revision conflict'}});return;
+    }
+    if(hold){started=true;await gate;await route.fulfill({json:{...initial,revision:2}});return;}
+    await route.fulfill({json:initial});
+  });
+  await page.goto('/?private=1');
+  await page.getByRole('link',{name:/Fictional refresh entry/}).click();
+  await expect(page.getByRole('heading',{name:'Fictional refresh entry',exact:true})).toBeFocused();
+  hold=true;
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(()=>started).toBe(true);
+  try {await page.getByLabel('My rating',{exact:true}).selectOption('8');}finally{release();}
+  await expect(page.getByRole('heading',{name:'Recover unsaved changes'})).toBeVisible();
+  await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
+  await expect(page.getByRole('button',{name:'Export unsaved draft'})).toBeVisible();
+});
