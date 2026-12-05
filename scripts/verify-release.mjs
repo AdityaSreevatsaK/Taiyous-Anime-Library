@@ -69,7 +69,7 @@ try {
     const context = await contextFor(urls.after, { width, height: 1000 }, true);
     try {
       const page = await context.newPage();
-      await page.goto(urls.after + '/?private=1');
+      await page.goto(urls.after + '/?auth=signed-out');
       await page.getByRole('link', { name: 'Sign in with Hugging Face' }).waitFor();
       const layout = await page.evaluate(async () => {
         const header = document.querySelector('.masthead');
@@ -123,7 +123,7 @@ try {
         });
         const expected = variant === 'before' && !existsSync(roots.before + '/dist' + compact) ? full : compact;
         const initialResponse = page.waitForResponse(response => new URL(response.url()).pathname === expected && response.ok());
-        await page.goto(urls[variant] + '/?private=1', { waitUntil: 'domcontentloaded' });
+        await page.goto(urls[variant] + (variant==='before'?'/?private=1':'/'), { waitUntil: 'domcontentloaded' });
         await page.locator('.series-card').first().waitFor({ state: 'visible' });
         const cardsMs = await page.evaluate(() => performance.now());
         const response = await initialResponse;

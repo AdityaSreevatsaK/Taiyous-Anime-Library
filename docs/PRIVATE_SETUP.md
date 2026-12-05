@@ -1,6 +1,6 @@
 # Private Anime Library setup
 
-The public demonstration does not connect to private storage. The private journal opens at /?private=1 and fails closed until all environment bindings exist on the exact authorised HTTPS origin.
+The private journal opens directly at `/` and fails closed until all environment bindings exist on the exact authorised HTTPS origin. Existing sessions are reused; a 401 initiates one Hugging Face OAuth attempt, with a manual sign-in fallback. The old `/?private=1` URL remains compatible. Explicit sign-out suppresses automatic login until the owner chooses to sign in again.
 
 ## Dedicated infrastructure and identity
 - Create a dedicated D1 database for Anime Library; bind it as ANIME_DB in the approved Cloudflare Pages environment. Never reuse a Novel/Manga database. Apply migrations 0001, 0002 and 0003 in order to the dedicated database after owner approval.

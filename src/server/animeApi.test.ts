@@ -57,7 +57,7 @@ describe('private API security',()=>{
     const callback=await handleAnimeApi(req('/api/auth/callback?code=example&state='+state,{headers:{Cookie:flow}}),e,provider);
     expect(provider.mock.calls).toHaveLength(2);
     for(const [,init] of provider.mock.calls)expect(init?.redirect).toBe('manual');
-    expect(callback.status).toBe(303);expect(callback.headers.get('Location')).toBe(origin+'/?private=1');
+    expect(callback.status).toBe(303);expect(callback.headers.get('Location')).toBe(origin+'/?auth=complete');
     const cookie=callback.headers.getSetCookie().find(c=>c.startsWith('__Host-taiyou-anime-session='))!.split(';')[0]!;
     expect((await handleAnimeApi(req('/api/library',{headers:{Cookie:cookie}}),e,provider)).status).toBe(200);
     expect((await handleAnimeApi(req('/api/auth/callback?code=example&state='+state,{headers:{Cookie:flow}}),e,provider)).status).toBe(400);

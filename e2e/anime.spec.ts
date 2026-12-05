@@ -6,7 +6,7 @@ test('synthetic catalogue is functional without private metadata requests', asyn
   page.on('request', request => {
     if (!request.url().startsWith('http://127.0.0.1:4173/')) remoteRequests.push(request.url());
   });
-  await page.goto('/');
+  await page.goto('/?demo=1');
   await expect(page.getByText('Synthetic demo')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Browse your catalogue' })).toBeVisible();
   await expect(page.getByText('The Azure Archive').first()).toBeVisible();
@@ -17,7 +17,7 @@ test('synthetic catalogue is functional without private metadata requests', asyn
 });
 
 test('keyboard selection and single-episode progress never backfills the series', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?demo=1');
   const series = page.getByRole('link', { name: /The Clockwork Garden/ });
   await series.focus();
   await series.press('Enter');
@@ -38,7 +38,7 @@ test('keyboard selection and single-episode progress never backfills the series'
 });
 
 test('specials can be toggled independently of regular episodes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?demo=1');
   await page.getByRole('link',{name:/The Azure Archive/}).click();
   await page.getByText('Specials & OVAs').click();
   const ova = page.getByRole('checkbox', { name: /Night at the Lantern Festival/ });
@@ -51,7 +51,7 @@ test('specials can be toggled independently of regular episodes', async ({ page 
 });
 
 test('status filter, ratings and tags work with local-only demo state', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?demo=1');
   await page.getByRole('link',{name:/The Azure Archive/}).click();
   await page.getByLabel('My rating',{exact:true}).selectOption('10');
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
@@ -69,7 +69,7 @@ test('status filter, ratings and tags work with local-only demo state', async ({
 for (const width of [320, 375, 390, 768, 960, 1280, 1860]) {
   test('no horizontal overflow at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
-    await page.goto('/');
+    await page.goto('/?demo=1');
     await expect(page.getByRole('heading', { name: 'Browse your catalogue' })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow).toBe(false);
@@ -94,12 +94,12 @@ test('local journal creates franchises and persists an explicitly saved season r
   await expect(page.getByRole('heading',{name:'Local fictional example',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Local fictional example'})).toBeVisible();
   await expect(page.getByLabel('First arc rating',{exact:true})).toHaveValue('8');
-  await page.goto('/');
+  await page.goto('/?demo=1');
   await expect(page.getByText('Synthetic demo')).toBeVisible();
   await expect(page.getByRole('link',{name:/Local fictional example/})).toHaveCount(0);
 });
 test('sample CSV preview imports explicitly selected fictional rows only',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?demo=1');
   await page.getByText('Library tools',{exact:true}).click();
   await page.getByRole('button',{name:'Try sample import'}).click();
   await page.getByRole('button',{name:'Load sample CSV'}).click();
@@ -118,7 +118,7 @@ test('private journal fails closed without configuration and offers login only a
   await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
   await page.unroute('**/api/library');
   await page.route('**/api/library',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":"sign-in required"}'}));
-  await page.reload();
+  await page.goto('/?auth=signed-out');
   await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
   await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
 });
@@ -140,7 +140,7 @@ test('native XLSX import selects the intended worksheet and saves an independent
 });
 
 test('archive and restore preserve an existing fictional franchise and rating',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?demo=1');
   await page.getByRole('link',{name:/The Azure Archive/}).click();
   await page.getByLabel('My rating',{exact:true}).selectOption('10');
   await page.getByText('Manage anime information',{exact:true}).click();
@@ -183,7 +183,7 @@ test('private journal uses revision-aware transport without writing local browse
 });
 
 test('favourites and collection management preserve the franchise and its history',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?demo=1');
   await page.getByRole('link',{name:/The Azure Archive/}).click();
   await page.getByRole('button',{name:'Add to favourites',exact:true}).click();
   await page.getByRole('button',{name:'Favourites (1)',exact:true}).click();
@@ -358,7 +358,7 @@ test('missing cover recovery uses the selected TV reference and saves only eligi
 });
 
 test('detail links survive browser history and refresh and hide secondary controls',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?demo=1');
   await page.getByRole('link',{name:/The Azure Archive/}).click();
   await expect(page).toHaveURL(/#anime=anime%3Aazure-archive$/);
   await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
@@ -371,13 +371,14 @@ test('detail links survive browser history and refresh and hide secondary contro
   await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
-  await page.goto('/#anime=unavailable');
+  await page.goto('/?demo=1#anime=unavailable');
   await expect(page.getByRole('heading',{name:'Anime unavailable'})).toBeVisible();
   await page.getByRole('button',{name:'Back to catalogue'}).click();
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();
 });
 test('private detail link cannot display content without authorisation',async({page})=>{
   await page.route('**/api/library',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":"sign-in required"}'}));
+  await page.route('**/api/auth/login',route=>route.fulfill({status:303,headers:{Location:'/?private=1#anime=anime%3Aazure-archive'}}));
   await page.goto('/?private=1#anime=anime%3Aazure-archive');
   await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'The Azure Archive'})).toHaveCount(0);
@@ -385,9 +386,9 @@ test('private detail link cannot display content without authorisation',async({p
 });
 
 test('catalogue cards expose native private-mode links and clear filters',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?demo=1');
   const card=page.getByRole('link',{name:/The Azure Archive/});
-  await expect(card).toHaveAttribute('href','/#anime=anime%3Aazure-archive');
+  await expect(card).toHaveAttribute('href','/?demo=1#anime=anime%3Aazure-archive');
   await page.getByRole('searchbox').fill('no matching fictional entry');
   await expect(card).toHaveCount(0);
   await page.getByRole('button',{name:'Clear filters'}).click();
@@ -411,7 +412,7 @@ test('large catalogues render a bounded batch and search all titles',async({page
 
 
 test('detail wordmark, genre browsing and keyboard skip preserve catalogue navigation',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?demo=1');
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link',{name:'Skip to catalogue'})).toBeFocused();
@@ -420,7 +421,7 @@ test('detail wordmark, genre browsing and keyboard skip preserve catalogue navig
   await page.getByRole('link',{name:/The Azure Archive/}).click();
   await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeFocused();
   await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCSS('color','rgb(244, 239, 231)');
-  await expect(page.getByRole('link',{name:"Taiyou's Anime Library catalogue"})).toHaveAttribute('href','/');
+  await expect(page.getByRole('link',{name:"Taiyou's Anime Library catalogue"})).toHaveAttribute('href','/?demo=1');
   await page.getByRole('button',{name:'Browse Fantasy anime'}).click();
   await expect(page.getByRole('link',{name:/The Azure Archive/})).toBeVisible();
   await expect(page.getByRole('link',{name:/The Clockwork Garden/})).toHaveCount(0);
@@ -479,4 +480,54 @@ test('a late visibility refresh cannot replace a newer unsaved journal edit',asy
   await expect(page.getByRole('heading',{name:'Recover unsaved changes'})).toBeVisible();
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
   await expect(page.getByRole('button',{name:'Export unsaved draft'})).toBeVisible();
+});
+
+
+test('root opens the private journal directly and canonicalises legacy bookmarks',async({page})=>{
+  const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:[{kind:'anime',id:'private-root',title:'Fictional private root',aliases:[],genres:[],synopsis:'',seasons:[]}],progress:[],seasonAnnotations:[],collections:[]};
+  let logins=0;
+  await page.route('**/api/auth/login',route=>{logins++;return route.abort();});
+  await page.route('**/api/library',route=>route.fulfill({json:fixture}));
+  await page.goto('/');
+  await expect(page.getByRole('link',{name:/Fictional private root/})).toBeVisible();
+  await expect(page.getByText('Synthetic demo')).toHaveCount(0);
+  await expect(page.getByRole('link',{name:/Fictional private root/})).toHaveAttribute('href','/#anime=private-root');
+  await page.goto('/?private=1#anime=private-root');
+  await expect(page.getByRole('heading',{name:'Fictional private root',exact:true})).toBeVisible();
+  await expect(page).toHaveURL(/\/#anime=private-root$/);
+  expect(logins).toBe(0);
+});
+
+test('signed-out root initiates OAuth once, returns to the requested title and allows explicit sign-out',async({page})=>{
+  let signedIn=false,logins=0;
+  const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:[{kind:'anime',id:'oauth-fixture',title:'Fictional OAuth title',aliases:[],genres:[],synopsis:'',seasons:[]}],progress:[],seasonAnnotations:[],collections:[]};
+  await page.route('**/api/library',route=>signedIn?route.fulfill({json:fixture}):route.fulfill({status:401,json:{error:'Sign-in required'}}));
+  await page.route('**/api/auth/login',route=>{logins++;signedIn=true;return route.fulfill({status:303,headers:{Location:'/?auth=complete'}});});
+  await page.route('**/api/auth/logout',route=>{signedIn=false;return route.fulfill({status:204});});
+  await page.goto('/#anime=oauth-fixture');
+  await expect(page.getByRole('heading',{name:'Fictional OAuth title',exact:true})).toBeVisible();
+  await expect(page).toHaveURL(/\/#anime=oauth-fixture$/);
+  expect(logins).toBe(1);
+  await page.getByRole('button',{name:'Sign out',exact:true}).click();
+  await expect(page.getByText('Signed out.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Signed out.',{exact:true})).toBeVisible();
+  expect(logins).toBe(1);
+  await page.getByRole('link',{name:'Sign in with Hugging Face'}).click();
+  await expect(page.getByRole('link',{name:/Fictional OAuth title/})).toBeVisible();
+  expect(logins).toBe(2);
+});
+
+test('failed automatic OAuth returns to a manual sign-in without looping',async({page})=>{
+  let logins=0;
+  await page.route('**/api/library',route=>route.fulfill({status:401,json:{error:'Sign-in required'}}));
+  await page.route('**/api/auth/login',route=>{logins++;return route.fulfill({status:303,headers:{Location:'/'}});});
+  await page.goto('/');
+  await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
+  await expect.poll(()=>logins).toBe(1);
+  await page.reload();
+  await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
+  expect(logins).toBe(1);
+  await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toHaveCount(0);
 });
