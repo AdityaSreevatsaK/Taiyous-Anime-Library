@@ -1,4 +1,4 @@
-# Private Anime Library setup (not yet activated)
+# Private Anime Library setup
 
 The public demonstration does not connect to private storage. The private journal opens at /?private=1 and fails closed until all environment bindings exist on the exact authorised HTTPS origin.
 

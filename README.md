@@ -4,11 +4,11 @@ A standalone React + TypeScript personal anime journal, with franchise-based sea
 
 ## Using the library
 
-Open the [private journal](https://taiyous-anime-library.pages.dev/?private=1) and sign in with Hugging Face. Browse posters, switch to List, or open a title directly in its information view. The address retains the selected title through refresh and browser Back/Forward while signed in. Ratings and viewing status are immediately accessible; personal notes and metadata management expand on demand. Changes save automatically to D1 after a short pause. Save library writes immediately. The public landing page uses fictional records.
+Open the [private journal](https://taiyous-anime-library.pages.dev/?private=1) and sign in with Hugging Face. Browse posters in batches of 60, switch to List, or open a title directly in its information view. The address retains the selected title through refresh and browser Back/Forward while signed in. Ratings and viewing status are immediately accessible; personal notes and metadata management expand on demand. Changes save automatically to D1 after a short pause. Save library writes immediately. The public landing page uses fictional records.
 
 Import the personal workbook through Import / restore. Preview every worksheet, resolve conflicting duplicate values and import. Backups retain the journal and its stable identities.
 
-Under the catalogue, open **Enrich library metadata** and select **Enrich remaining library**. Keep the tab open, or pause and resume later. Each outcome is saved. Use the review queue for uncertain titles. Individual records support provider remapping, reference links, studio and related-title discovery and an on-demand episode guide. Source coverage varies.
+A daily GitHub Actions job fills unique reference matches, missing years and artwork for previously linked TVmaze IDs. It also runs after relevant enrichment-code changes on master. Under the catalogue, open **Enrich library metadata** and select **Enrich remaining library**. Keep the tab open, or pause and resume later. Each outcome is saved. Use the review queue for uncertain titles. Individual records support provider remapping, reference links, studio and related-title discovery and an on-demand episode guide. Source coverage varies.
 
 Local development mode at `/?local=1` on localhost uses IndexedDB. The production branch is `master`. Cloudflare deploys merges after the owner-authorised release checks.
 

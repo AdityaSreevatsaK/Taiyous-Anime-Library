@@ -30,6 +30,7 @@ const newId = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const demoSnapshot = (): LibrarySnapshot => ({...emptyLibrary(), entries: structuredClone(entries), progress: structuredClone(initialProgress), collections: structuredClone(collections)});
 const labelStatus = (s: AnimeWatchStatus) => s==='paused'?'On hold':s==='planned'?'Plan to watch':s[0]!.toUpperCase()+s.slice(1);
+const CATALOGUE_BATCH=60;
 const formats:AnimeFormat[]=['tv','film','special','ova','ona','other'];
 
 function progressFor(state: Record<string, AnimeProgress>, entry: AnimeEntry): AnimeProgress {
@@ -73,6 +74,9 @@ export default function App() {
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const lock = useRef(false);
+  // Invalidate in-flight reads synchronously before any local mutation or save.
+  const mutationEpoch = useRef(0);
+  const [visibleLimit,setVisibleLimit]=useState(CATALOGUE_BATCH);
   const {entries: allEntries, collections: groups} = snapshot;
   const archivedIds=useMemo(()=>new Set(snapshot.archivedAnimeIds??[]),[snapshot.archivedAnimeIds]);
   const activeEntries=useMemo(()=>allEntries.filter(a=>!archivedIds.has(a.id)),[allEntries,archivedIds]);
@@ -116,19 +120,22 @@ export default function App() {
     let active=true;
     const refresh=async()=>{
       if(document.visibilityState!=='visible'||lock.current)return;
+      const epoch=mutationEpoch.current;
       try {
         const latest=await repository.load();
-        if(active && latest.revision>snapshot.revision){
+        if(active && epoch===mutationEpoch.current && !lock.current && latest.revision>snapshot.revision){
+          mutationEpoch.current++;
           setSnapshot(latest);
           setTagDraft(latest.progress.find(p=>p.animeId===selectedId)?.tags.join(', ')??'');
         }
-      } catch(e){if(active&&e instanceof SignInRequired)setNeedsLogin(true);}
+      } catch(e){if(active&&epoch===mutationEpoch.current&&e instanceof SignInRequired)setNeedsLogin(true);}
     };
     document.addEventListener('visibilitychange',refresh);
     return ()=>{active=false;document.removeEventListener('visibilitychange',refresh);};
   },[loaded,dirty,busy,enriching,saveConflict,needsLogin,online,snapshot.revision,selectedId]);
   function apply(next: LibrarySnapshot) {
-    try { setSnapshot(decodeLibrary(next)); setDirty(true); setError(''); setMessage(''); }
+    if(lock.current){setError('A save is in progress. Please try the edit again once it finishes.');return;}
+    try { const validated=decodeLibrary(next); mutationEpoch.current++; setSnapshot(validated); setDirty(true); setError(''); setMessage(''); }
     catch (e) { setError(e instanceof Error ? e.message : 'Invalid change'); }
   }
   function perform(fn: () => LibrarySnapshot) {
@@ -136,7 +143,7 @@ export default function App() {
   }
   async function save() {
     if (!persistentMode || !loaded || lock.current) return;
-    lock.current = true; setBusy(true); setError(''); setMessage('');
+    lock.current = true; mutationEpoch.current++; setBusy(true); setError(''); setMessage('');
     try { setSnapshot(await repository.save(snapshot.revision, snapshot)); setDirty(false);setSaveConflict(false); setMessage(cloudMode?'Saved to private cloud.':'Saved on this device.'); }
     catch (e) { setSaveConflict(e instanceof RevisionConflict);setNeedsLogin(e instanceof SignInRequired);setError(e instanceof Error ? e.message : 'Save failed. Changes remain unsaved.'); }
     finally { lock.current = false; setBusy(false); }
@@ -149,7 +156,7 @@ export default function App() {
   async function reloadSaved(){
     if(lock.current)return;
     if(dirty&&!window.confirm('Replace this unsaved draft with the latest saved version? Export your draft first if you need it.'))return;
-    lock.current=true;setBusy(true);setError('');
+    lock.current=true;mutationEpoch.current++;setBusy(true);setError('');
     try{
       const latest=await repository.load();
       setSnapshot(latest);navigateTo('');setTagDraft('');
@@ -159,7 +166,7 @@ export default function App() {
   }
   async function logout() {
     if (!cloudMode || lock.current || (dirty && !window.confirm('Discard unsaved edits and sign out?'))) return;
-    lock.current=true;setBusy(true);
+    lock.current=true;mutationEpoch.current++;setBusy(true);
     try { await signOut(); setSnapshot(emptyLibrary());setDirty(false);window.location.replace('/'); }
     catch(e){setError(e instanceof Error?e.message:'Sign-out failed');}
     finally{lock.current=false;setBusy(false);}
@@ -203,6 +210,7 @@ export default function App() {
     .sort((a,b) => sort === 'rating' ? (progressFor(progress,b).rating ?? 0) - (progressFor(progress,a).rating ?? 0) || a.title.localeCompare(b.title)
       : sort === 'recent' ? progressFor(progress,b).updatedAt.localeCompare(progressFor(progress,a).updatedAt) || a.title.localeCompare(b.title)
       : a.title.localeCompare(b.title)),[catalogue,searchIds,coverFilter,statusFilter,genreFilter,progress,collectionFilter,favouritesOnly,romanceFilter,endingFilter,rewatchFilter,sort]);
+  useEffect(()=>setVisibleLimit(CATALOGUE_BATCH),[deferredQuery,coverFilter,statusFilter,genreFilter,collectionFilter,favouritesOnly,romanceFilter,endingFilter,rewatchFilter,sort,showArchived,view]);
   const selected = allEntries.find(item => item.id === selectedId);
   const current = selected ? progressFor(progress, selected) : undefined;
   const summary = selected && current ? summariseProgress(selected, current) : undefined;
@@ -224,13 +232,14 @@ export default function App() {
   function closeDetail(){navigateTo('');}
   function choose(entry:AnimeEntry){navigateTo(entry.id);setTagDraft(progressFor(progress,entry).tags.join(', '));}
 
-  if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{error || 'Opening journal…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login">Sign in with Hugging Face</a>}<p><a href="/">Return to synthetic demo</a></p></header></main>;
+  if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{error || 'Opening journal…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login">Sign in with Hugging Face</a>}{error&&!needsLogin&&<button className="primary-action" onClick={()=>window.location.reload()}>Try again</button>}<p><a href="/">Return to synthetic demo</a></p></header></main>;
   const metrics=libraryStats(snapshot);
   const {completed,watching,watchedTotal}=metrics;
   const cloudStatus=needsLogin?'Sign-in required':!online?'Offline':saveConflict?'Conflict':error?'Needs attention':busy||enriching?'Saving':dirty?'Unsaved':'Connected';
   const filtersActive=Boolean(query||statusFilter!=='all'||genreFilter!=='all'||coverFilter!=='all'||collectionFilter||favouritesOnly||romanceFilter!=='all'||endingFilter||rewatchFilter);
   function clearFilters(){setQuery('');setStatusFilter('all');setGenreFilter('all');setCoverFilter('all');setCollectionFilter('');setFavouritesOnly(false);setRomanceFilter('all');setEndingFilter('');setRewatchFilter('');}
   return <main className="app" id="main">
+    <a className="skip-link" href={detailOpen?'#detail-heading':'#catalogue-heading'} onClick={e=>{e.preventDefault();document.getElementById(detailOpen?'detail-heading':'catalogue-heading')?.focus();}}>Skip to {detailOpen?'anime information':'catalogue'}</a>
     <header className={'masthead'+(detailOpen?' masthead-compact':'')}>
       <div className="topline">
         <img className="brand-symbol" src="/branding/sun-dark.webp" width={32} height={32} alt="" aria-hidden="true"/>
@@ -284,7 +293,7 @@ export default function App() {
       {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');setTagDraft('');setShowImport(false);closeDetail();}}/>}
     <div className="workspace">
       <section hidden={detailOpen} className="catalogue" aria-labelledby="catalogue-heading">
-        <div className="section-heading"><div><h2 tabIndex={-1} id="catalogue-heading">Browse your catalogue</h2></div><span className="count" aria-live="polite">{matches.length} shown</span></div>
+        <div className="section-heading"><div><h2 tabIndex={-1} id="catalogue-heading">Browse your catalogue</h2></div><span className="count" aria-live="polite">{Math.min(matches.length,visibleLimit)} of {matches.length} shown</span></div>
         <div className="browse-tools">
           <div className="view-toggle" aria-label="Catalogue layout">{(['grid','list'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>setView(mode)}>{mode==='grid'?'Grid':'List'}</button>)}</div>
           <label className="filter-search">Search titles or aliases
@@ -312,7 +321,7 @@ export default function App() {
         </div>
         </details>{filtersActive&&<button className="clear-filters" type="button" onClick={clearFilters}>Clear filters</button>}</div>
         {matches.length ? <ul className={'cards cards-'+view}>
-          {matches.map((item) => {
+          {matches.slice(0,visibleLimit).map((item) => {
             const state = progressFor(progress, item);
             const row=item.reference202627===undefined?undefined:reference?.records[item.reference202627];
             const posterTheme=item.id==='anime:azure-archive'?0:item.id==='anime:clockwork-garden'?1:item.id==='anime:amber-journey'?2:Array.from(item.title).reduce((sum,c)=>sum+c.charCodeAt(0),0)%3;
@@ -335,7 +344,8 @@ export default function App() {
               </a>
             </li>;
           })}
-        </ul> : <p className="empty" role="status">No anime match those filters. Try a different title, genre or status.</p>}
+        </ul> : <p className="empty" role="status">{catalogue.length?'No anime match those filters. Try a different title, genre or status.':showArchived?'No archived anime.':'Your catalogue is empty. Add an anime or import your workbook to get started.'}</p>}
+        {matches.length>visibleLimit&&<div className="catalogue-more"><button type="button" onClick={()=>{const first=visibleLimit;setVisibleLimit(n=>n+CATALOGUE_BATCH);requestAnimationFrame(()=>document.querySelectorAll<HTMLAnchorElement>('.catalogue .series-card')[first]?.focus());}}>Show more anime ({matches.length-visibleLimit} remaining)</button></div>}
       </section>
 
       <section hidden={!detailOpen} className="detail" aria-labelledby="detail-heading">
@@ -471,13 +481,13 @@ export default function App() {
       </details>
     </fieldset>
     <div className="background-tools" hidden={detailOpen&&!enriching}>
-    {cloudMode&&<BulkMetadata onOpen={setMetadataOpen} reference={reference} snapshot={snapshot} disabled={busy||saveConflict||needsLogin||!online} onRunning={setEnriching} review={entry=>{setShowArchived(false);choose(entry);}} checkpoint={async next=>{
+    {cloudMode&&<BulkMetadata onOpen={setMetadataOpen} reference={reference} snapshot={snapshot} disabled={busy||dirty||saveConflict||needsLogin||!online} onRunning={running=>{lock.current=running;mutationEpoch.current++;setEnriching(running);}} review={entry=>{setShowArchived(false);choose(entry);}} checkpoint={async next=>{
       try {
         const saved=await repository.save(next.revision,next);
         setSnapshot(saved);setDirty(false);setMessage('Saved to private cloud.');return saved;
       } catch(e){setSaveConflict(e instanceof RevisionConflict);setNeedsLogin(e instanceof SignInRequired);throw e;}
     }}/>}
     </div>
-    <footer>{cloudMode?'Private owner journal · Authenticated cloud storage':localMode?'Local development journal · Manual device saves · No cloud connection':'Standalone anime tracker prototype · Local-only synthetic data · No external services connected'}</footer>
+    <footer>{cloudMode?'Private owner journal · Authenticated cloud storage':localMode?'Local development journal · Automatic device saves · No cloud connection':'Standalone anime tracker prototype · Local-only synthetic data · No external services connected'}</footer>
   </main>;
 }

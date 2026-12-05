@@ -43,4 +43,6 @@ test('background enrichment uses metadata-only reads and revision-guarded update
   conflict=true;
   await assert.rejects(import('./enrich-catalogue.mjs?race'),/Revision changed/);
   assert.equal(saved().entries[0].releaseYear,undefined);
+  process.env.HF_OWNER_SUBJECT='missing-owner';
+  await assert.rejects(import('./enrich-catalogue.mjs?wrong-owner'),/Configured owner journal was not found/);
 });
