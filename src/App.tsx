@@ -102,9 +102,10 @@ export default function App() {
   useEffect(()=>{
     if(!loaded)return;
     setTagDraft(snapshot.progress.find(p=>p.animeId===selectedId)?.tags.join(', ')??'');
-    const initial=previousRoute.current===null;
+    const prior=previousRoute.current;
     previousRoute.current=selectedId;
-    if(initial)return;
+    // Only move focus after an actual route change, including under StrictMode.
+    if(prior===null||prior===selectedId)return;
     const frame=requestAnimationFrame(()=>{
       if(selectedId){window.scrollTo(0,0);document.getElementById('detail-heading')?.focus({preventScroll:true});}
       else if(lastCard.current?.isConnected && lastCard.current.getClientRects().length)lastCard.current.focus();

@@ -412,6 +412,7 @@ test('large catalogues render a bounded batch and search all titles',async({page
 
 test('detail wordmark, genre browsing and keyboard skip preserve catalogue navigation',async({page})=>{
   await page.goto('/');
+  await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link',{name:'Skip to catalogue'})).toBeFocused();
   await page.keyboard.press('Enter');
