@@ -21,3 +21,8 @@ Cloudflare Pages deploys the GitHub master branch and exact PR previews. GitHub 
 ## Deliberately out of scope
 
 Media acquisition, storage, playback, shared authentication, durable private offline caching and storage migrations require separate product and security decisions. No tokens or real journal fixtures belong in public builds or test evidence.
+
+## Authenticated editorial home
+The canonical `/` route presents a curated overview of the same authenticated in-memory journal, and `/all-anime` presents its full searchable catalogue. Legacy opaque detail fragments on `/` remain compatible and canonicalise to `/anime` with a client-only ID and readable title label. OAuth return restoration supports both catalogue and title destinations. Home curation is read-only and uses bounded genuine cover candidates, actual watching status, favourites and collection/genre membership. Neither view creates a separate account, database or public catalogue.
+
+All status shelves are fixed pathname routes. Genre, collection, search and combined filter scope are encoded in bounded URL fragments, not request paths or query strings. The title label is non-authoritative, with immutable ID resolution. Route parsing validates local destinations; OAuth only restores an allowlisted path and validated fragment. The same catalogue state is reconstructed on refresh, Back/Forward and new-tab entry.

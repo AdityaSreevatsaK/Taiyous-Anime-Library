@@ -18,7 +18,9 @@ import { CollectionManager, SeasonEditor } from './components/JournalTools';
 import { setFavourite, libraryStats } from './domain/journalTools';
 import { CoverImage } from './components/CoverImage';
 import { animeRoute, readAnimeRoute } from './domain/animeRoutes';
+import {catalogueUrl,readCatalogueView,defaultCatalogueView,shelfView,shelfUrl,genreUrl,detailUrl,isCataloguePath,type CatalogueView,type Shelf} from './domain/libraryRoutes';
 import {journalMode,pendingSignIn,rememberSignIn,clearSignIn,autoSignInAllowed,signedInRoute} from './domain/journalEntry';
+import {EditorialHome} from './components/EditorialHome';
 import './styles.css';
 
 const statuses: AnimeWatchStatus[] = ['planned', 'watching', 'paused', 'completed', 'dropped'];
@@ -28,13 +30,13 @@ const localMode=mode==='local';
 function startSignIn(automatic=false){
   // If browser storage is blocked, retain the manual sign-in link instead of risking a redirect loop.
   let remembered=false;
-  try {remembered=rememberSignIn(window.sessionStorage,window.location.hash);}catch{/* storage unavailable */}
+  try {remembered=rememberSignIn(window.sessionStorage,window.location.hash,Date.now(),window.location.pathname);}catch{/* storage unavailable */}
   if(!automatic||remembered)window.location.assign('/api/auth/login');
 }
 function restoreSignedInRoute(){
   let attempt:ReturnType<typeof pendingSignIn>;
   try{attempt=pendingSignIn(window.sessionStorage);clearSignIn(window.sessionStorage);}catch{/* storage unavailable */}
-  const target=signedInRoute(window.location.search,window.location.hash,attempt);
+  const target=signedInRoute(window.location.search,window.location.hash,attempt,window.location.pathname);
   window.history.replaceState(null,'',target);
   return readAnimeRoute(window.location.hash);
 }
@@ -52,10 +54,12 @@ function progressFor(state: Record<string, AnimeProgress>, entry: AnimeEntry): A
 }
 
 export default function App() {
-  const [coverFilter,setCoverFilter]=useState('all');
-  const [view,setView] = useState<'grid'|'list'>('grid');
-  const [selectedId,setSelectedId] = useState(() => readAnimeRoute(window.location.hash));
+  const [filters,setFilters]=useState<CatalogueView>(()=>cloudMode?readCatalogueView(window.location.pathname,window.location.hash):defaultCatalogueView());
+  const {coverFilter,view,query,statusFilter,genreFilter,sort,collectionFilter,showArchived,favouritesOnly,romanceFilter,endingFilter,rewatchFilter}=filters;
+  const [selectedId,setSelectedId] = useState(() => readAnimeRoute(window.location.hash)||(cloudMode&&window.location.pathname==='/anime'?'\u0000missing-route':''));
   const detailOpen = Boolean(selectedId);
+  const [catalogueOpen,setCatalogueOpen]=useState(()=>!cloudMode||isCataloguePath(window.location.pathname));
+  const homeOpen=cloudMode&&!detailOpen&&!catalogueOpen;
   const [online,setOnline] = useState(navigator.onLine);
   const lastCard=useRef<HTMLAnchorElement|null>(null);
   const previousRoute=useRef<string|null>(null);
@@ -64,10 +68,7 @@ export default function App() {
     window.addEventListener('online',update); window.addEventListener('offline',update);
     return ()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};
   },[]);
-  const [query, setQuery] = useState('');
   const deferredQuery=useDeferredValue(query);
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [genreFilter, setGenreFilter] = useState('all');
   const [snapshot, setSnapshot] = useState<LibrarySnapshot>(() => persistentMode ? emptyLibrary() : demoSnapshot());
   const [tagDraft, setTagDraft] = useState('');
   const [loaded, setLoaded] = useState(!persistentMode);
@@ -78,13 +79,7 @@ export default function App() {
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [sort, setSort] = useState('title');
-  const [collectionFilter, setCollectionFilter] = useState('');
-  const [showArchived,setShowArchived]=useState(false);
-  const [favouritesOnly,setFavouritesOnly]=useState(false);
-  const [romanceFilter,setRomanceFilter]=useState('all');
-  const [endingFilter,setEndingFilter]=useState('');
-  const [rewatchFilter,setRewatchFilter]=useState('');
+
   const [manageCollections,setManageCollections]=useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
@@ -103,7 +98,14 @@ export default function App() {
     let active = true;
     repository.load().then(s => {
       if (!active) return;
-      if(cloudMode)setSelectedId(restoreSignedInRoute());
+      if(cloudMode){
+        const id=restoreSignedInRoute();
+        const entry=s.entries.find(a=>a.id===id);
+        if(entry)window.history.replaceState(null,'',detailUrl(entry.id,entry.title));
+        setSelectedId(id||(window.location.pathname==='/anime'?'\u0000missing-route':''));
+        setCatalogueOpen(isCataloguePath(window.location.pathname));
+        setFilters(readCatalogueView(window.location.pathname,window.location.hash));
+      }
       setSnapshot(s);
       setLoaded(true);
     }).catch(e => {
@@ -117,24 +119,30 @@ export default function App() {
     return () => { active = false; };
   }, []);
   useEffect(()=>{
-    const restore=()=>setSelectedId(readAnimeRoute(window.location.hash));
+    const restore=()=>{
+      const id=readAnimeRoute(window.location.hash)||(cloudMode&&window.location.pathname==='/anime'?'\u0000missing-route':'');
+      setSelectedId(id);setCatalogueOpen(!cloudMode||isCataloguePath(window.location.pathname));
+      if(cloudMode&&!id)setFilters(readCatalogueView(window.location.pathname,window.location.hash));
+    };
     window.addEventListener('popstate',restore);window.addEventListener('hashchange',restore);
     return ()=>{window.removeEventListener('popstate',restore);window.removeEventListener('hashchange',restore);};
   },[]);
   useEffect(()=>{
     if(!loaded)return;
     setTagDraft(snapshot.progress.find(p=>p.animeId===selectedId)?.tags.join(', ')??'');
+    const routeKey=selectedId?'anime:'+selectedId:homeOpen?'home':'catalogue';
     const prior=previousRoute.current;
-    previousRoute.current=selectedId;
+    previousRoute.current=routeKey;
     // Only move focus after an actual route change, including under StrictMode.
-    if(prior===null||prior===selectedId)return;
+    if(prior===null||prior===routeKey)return;
     const frame=requestAnimationFrame(()=>{
       if(selectedId){window.scrollTo(0,0);document.getElementById('detail-heading')?.focus({preventScroll:true});}
+      else if(homeOpen){window.scrollTo(0,0);document.getElementById('home-heading')?.focus({preventScroll:true});}
       else if(lastCard.current?.isConnected && lastCard.current.getClientRects().length)lastCard.current.focus();
       else document.getElementById('catalogue-heading')?.focus({preventScroll:true});
     });
     return ()=>cancelAnimationFrame(frame);
-  },[selectedId,loaded]);
+  },[selectedId,loaded,homeOpen]);
   useEffect(() => {
     if (!persistentMode || !dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -186,8 +194,8 @@ export default function App() {
     lock.current=true;mutationEpoch.current++;setBusy(true);setError('');
     try{
       const latest=await repository.load();
-      setSnapshot(latest);navigateTo('');setTagDraft('');
-      setDirty(false);setSaveConflict(false);setNeedsLogin(false);setShowArchived(false);setFavouritesOnly(false);setCollectionFilter('');setStatusFilter('all');setMessage('Latest saved library loaded.');
+      setSnapshot(latest);browseShelf('all');setTagDraft('');
+      setDirty(false);setSaveConflict(false);setNeedsLogin(false);setMessage('Latest saved library loaded.');
     }catch(e){setNeedsLogin(e instanceof SignInRequired);setError(e instanceof Error?e.message:'Reload failed');}
     finally{lock.current=false;setBusy(false);}
   }
@@ -245,35 +253,66 @@ export default function App() {
   const selectedSource=selected?.metadataSources?.at(-1);
   const regularTotal=selected?.seasons.length?summary?.expectedRegular??null:null;
   const communityScore=selectedSource?.communityRating??selectedReference?.score??(selected?.reference202627===undefined?undefined:scores[selected.reference202627]??undefined);
-  useEffect(()=>{document.title=loaded&&selected?'TAL - '+selected.title:'Taiyou’s Anime Library';},[loaded,selected?.title]);
+  const catalogueHeading=showArchived?'Archived anime':favouritesOnly?'Favourites':collectionFilter?groups.find(g=>g.id===collectionFilter)?.title??'Collection unavailable':genreFilter!=='all'?genreFilter+' anime':statusFilter!=='all'?labelStatus(statusFilter as AnimeWatchStatus):'All Anime';
+  useEffect(()=>{document.title=loaded?(selected?'TAL - '+selected.title:detailOpen?'TAL - Anime unavailable':homeOpen?'TAL - Home':'TAL - '+catalogueHeading):'Taiyou’s Anime Library';},[loaded,selected?.title,detailOpen,homeOpen,catalogueHeading]);
 
   function changeProgress(animeId: string, transform: (previous: AnimeProgress) => AnimeProgress) {
     const entry = allEntries.find(item => item.id === animeId);
     if (!entry) return;
     perform(() => ({...snapshot,progress:[...snapshot.progress.filter(p=>p.animeId!==animeId),transform(progressFor(progress,entry))]}));
   }
-  function navigateTo(id:string){
-    if(id===selectedId)return;
-    window.history.pushState(null,'',animeRoute(window.location.pathname,window.location.search,id));setSelectedId(id);
+  function setUrl(target:string,replace=false){
+    if(target===window.location.pathname+window.location.search+window.location.hash)return;
+    if(replace)window.history.replaceState(null,'',target);else window.history.pushState(null,'',target);
   }
-  function closeDetail(){navigateTo('');}
-  function choose(entry:AnimeEntry){navigateTo(entry.id);setTagDraft(progressFor(progress,entry).tags.join(', '));}
+  function openCatalogue(next:CatalogueView=filters,replace=false){
+    if(cloudMode){
+      const target=catalogueUrl(next);
+      setUrl(target,replace);
+      // Use the same validated view on reload, direct entry and in-app navigation.
+      const url=new URL(target,window.location.origin);
+      setFilters(readCatalogueView(url.pathname,url.hash));
+    }else{setUrl(animeRoute(window.location.pathname,window.location.search,''),replace);setFilters(next);}
+    setSelectedId('');setCatalogueOpen(true);
+  }
+  function changeFilters(patch:Partial<CatalogueView>,replace=false){openCatalogue({...filters,...patch},replace);}
+  function navigateTo(id:string,title?:string){
+    if(!id){openCatalogue();return;}
+    setUrl(cloudMode?detailUrl(id,title??allEntries.find(a=>a.id===id)?.title):animeRoute(window.location.pathname,window.location.search,id));
+    setSelectedId(id);setCatalogueOpen(!cloudMode);
+  }
+  function closeDetail(){openCatalogue();}
+  function goHome(){
+    setManageCollections(false);setShowAdd(false);setShowImport(false);
+    if(!cloudMode){openCatalogue(defaultCatalogueView());return;}
+    setUrl('/');setSelectedId('');setCatalogueOpen(false);setFilters(defaultCatalogueView());
+  }
+  function browseShelf(shelf:Shelf){openCatalogue({...shelfView(shelf),view,sort});}
+  function browseGenre(genre:string){openCatalogue({...defaultCatalogueView(),genreFilter:genre,view,sort});}
+  function browseCollection(id:string){openCatalogue({...defaultCatalogueView(),collectionFilter:id,view,sort});}
+  function choose(entry:AnimeEntry){navigateTo(entry.id,entry.title);setTagDraft(progressFor(progress,entry).tags.join(', '));}
+  function globalSearch(value:string){
+    if(homeOpen||detailOpen||showArchived||favouritesOnly||statusFilter!=='all'||genreFilter!=='all'||collectionFilter||coverFilter!=='all'||romanceFilter!=='all'||endingFilter||rewatchFilter)
+      openCatalogue({...defaultCatalogueView(),query:value,view,sort});
+    else changeFilters({query:value},Boolean(query));
+  }
 
   if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{needsLogin&&new URLSearchParams(window.location.search).get('auth')==='signed-out'?'Signed out.':error || 'Opening your private library…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();startSignIn();}}}>Sign in with Hugging Face</a>}{error&&!needsLogin&&<button className="primary-action" onClick={()=>window.location.reload()}>Try again</button>}</header></main>;
   const metrics=libraryStats(snapshot);
   const {completed,watching,watchedTotal}=metrics;
   const cloudStatus=needsLogin?'Sign-in required':!online?'Offline':saveConflict?'Conflict':error?'Needs attention':busy||enriching?'Saving':dirty?'Unsaved':'Connected';
   const filtersActive=Boolean(query||statusFilter!=='all'||genreFilter!=='all'||coverFilter!=='all'||collectionFilter||favouritesOnly||romanceFilter!=='all'||endingFilter||rewatchFilter);
-  function clearFilters(){setQuery('');setStatusFilter('all');setGenreFilter('all');setCoverFilter('all');setCollectionFilter('');setFavouritesOnly(false);setRomanceFilter('all');setEndingFilter('');setRewatchFilter('');}
-  return <main className="app" id="main">
-    <a className="skip-link" href={detailOpen?'#detail-heading':'#catalogue-heading'} onClick={e=>{e.preventDefault();document.getElementById(detailOpen?'detail-heading':'catalogue-heading')?.focus();}}>Skip to {detailOpen?'anime information':'catalogue'}</a>
-    <header className={'masthead'+(detailOpen?' masthead-compact':'')}>
+  function clearFilters(){openCatalogue({...defaultCatalogueView(),showArchived,sort,view});}
+  return <main className={'app'+(cloudMode?' private-shell':'')} id="main">
+    <a className="skip-link" href={detailOpen?'#detail-heading':homeOpen?'#home-heading':'#catalogue-heading'} onClick={e=>{e.preventDefault();document.getElementById(detailOpen?'detail-heading':homeOpen?'home-heading':'catalogue-heading')?.focus();}}>Skip to {detailOpen?'anime information':homeOpen?'home':'catalogue'}</a>
+    <header className={'masthead'+(cloudMode||detailOpen?' masthead-compact':'')+(cloudMode?' private-topbar':'')}>
       <div className="topline">
-        <a className="brand-home" aria-label="Taiyou's Anime Library catalogue" href={animeRoute(window.location.pathname,window.location.search,'')} onClick={event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();clearFilters();setShowArchived(false);closeDetail();}}>
+        <a className="brand-home" aria-label={cloudMode?"Taiyou's Anime Library home":"Taiyou's Anime Library catalogue"} href={cloudMode?'/':animeRoute(window.location.pathname,window.location.search,'')} onClick={event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();goHome();}}>
           <img className="brand-symbol" src="/branding/sun-dark.webp" width={32} height={32} alt=""/>
-          <span className="compact-wordmark" aria-hidden="true">Taiyou’s <em>Anime Library</em></span>
+          <span className="compact-wordmark" aria-hidden="true"><strong>TAIYOU'S</strong><small>ANIME LIBRARY</small></span>
         </a>
         <span className="demo-pill">{cloudMode?<><span className={'connection-dot'+(cloudStatus==='Connected'?' connected':'')} aria-hidden="true"/><span>Private owner journal</span><span className="cloud-state">{cloudStatus}</span></>:localMode ? 'Local journal · not signed in' : 'Synthetic demo'}</span>
+        {cloudMode&&<label className="global-anime-search"><span className="search-label">Search all anime</span><input type="search" aria-label="Search titles or aliases" placeholder="Search all anime…" autoComplete="off" value={query} maxLength={200} onChange={e=>globalSearch(e.target.value)}/></label>}
       </div>
       <div className="headline"><h1>Taiyou’s <em>Anime Library</em></h1></div>
       {!persistentMode && <p className="demo-access">Development fixtures · Changes reset on refresh. <a href="/">Open private journal</a> · <a href="?local=1">Open local journal</a></p>}
@@ -281,22 +320,20 @@ export default function App() {
     </header>
 
     <fieldset className={'journal-workspace'+(detailOpen?' detail-workspace':'')} disabled={busy||enriching}>
-      <nav className="journal-navigation" aria-label="Journal views" onClick={e=>{if((e.target as HTMLElement).closest('button'))closeDetail();}}>
-        <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='all'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');}}>All anime</button>
-        <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='watching'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('watching');setCollectionFilter('');}}>Currently watching</button>
-        <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='planned'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('planned');setCollectionFilter('');}}>Plan to watch</button>
-        <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='completed'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('completed');setCollectionFilter('');}}>Completed</button>
-        {(['paused','dropped'] as const).map(status=><button key={status} aria-pressed={!favouritesOnly&&!showArchived&&statusFilter===status} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter(status);setCollectionFilter('');}}>{status==='paused'?'On hold':'Dropped'}</button>)}
-        <button aria-pressed={favouritesOnly&&!showArchived} onClick={()=>{setShowArchived(false);setFavouritesOnly(v=>!v);setStatusFilter('all');setCollectionFilter('');}}>Favourites ({metrics.favourites})</button>
-        <button aria-expanded={manageCollections} onClick={()=>setManageCollections(v=>!v)}>Manage collections</button>
+      <nav className="journal-navigation" aria-label="Journal views">
+        {cloudMode&&<a className={'shelf-nav-link'+(homeOpen?' active':'')} href="/" aria-current={homeOpen?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();goHome();}}}>Home</a>}
+        {cloudMode?<a href="/all-anime" className={'shelf-nav-link'+(!homeOpen&&!detailOpen&&!filtersActive&&!showArchived?' active':'')} aria-current={!homeOpen&&!detailOpen&&!filtersActive&&!showArchived?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();browseShelf('all');}}}>All Anime <small>{activeEntries.length}</small></a>:<button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='all'} onClick={()=>browseShelf('all')}>All anime</button>}
+        {(['watching','planned','completed','paused','dropped'] as const).map(status=>{const active=!homeOpen&&!detailOpen&&!favouritesOnly&&!showArchived&&statusFilter===status;const label=status==='watching'?'Currently watching':labelStatus(status);return cloudMode?<a key={status} href={shelfUrl(status)} className={'shelf-nav-link'+(active?' active':'')} aria-current={active?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();browseShelf(status);}}}>{label} <small>{metrics[status]}</small></a>:<button key={status} aria-pressed={active} onClick={()=>browseShelf(status)}>{label}</button>;})}
+        {cloudMode?<a href={shelfUrl('favourites')} className={'shelf-nav-link'+(!homeOpen&&!detailOpen&&favouritesOnly&&!showArchived?' active':'')} aria-current={!homeOpen&&!detailOpen&&favouritesOnly&&!showArchived?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();browseShelf('favourites');}}}>Favourites ({metrics.favourites})</a>:<button aria-pressed={favouritesOnly&&!showArchived} onClick={()=>browseShelf(favouritesOnly?'all':'favourites')}>Favourites ({metrics.favourites})</button>}
+        <button aria-expanded={manageCollections} onClick={()=>{closeDetail();setManageCollections(v=>!v);}}>Manage collections</button>
       </nav>
-      {manageCollections&&<CollectionManager snapshot={snapshot} onApply={next=>{apply(next);if(collectionFilter&&!next.collections.some(c=>c.id===collectionFilter))setCollectionFilter('');}}/>}
+      {manageCollections&&<CollectionManager snapshot={snapshot} onApply={next=>{apply(next);if(collectionFilter&&!next.collections.some(c=>c.id===collectionFilter))changeFilters({collectionFilter:''});}}/>}
       <div className="journal-toolbar">
-        <button className="primary-action" onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');setShowAdd(v=>!v);}} aria-expanded={showAdd}>+ Add anime</button>
+        <button className="primary-action" onClick={()=>{browseShelf('all');setShowAdd(v=>!v);}} aria-expanded={showAdd}>+ Add anime</button>
         <details className="library-actions"><summary>Library tools</summary><div className="action-menu">
-        <button aria-pressed={showArchived} onClick={()=>{closeDetail();const next=!showArchived;setShowArchived(next);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');}}>{showArchived?'Back to library':'Archived ('+archivedIds.size+')'}</button>
+        {cloudMode?<a className="archive-menu-link" href={shelfUrl(showArchived?'all':'archived')} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();browseShelf(showArchived?'all':'archived');}}}>{showArchived?'Back to library':'Archived ('+archivedIds.size+')'}</a>:<button aria-pressed={showArchived} onClick={()=>browseShelf(showArchived?'all':'archived')}>{showArchived?'Back to library':'Archived ('+archivedIds.size+')'}</button>}
         {cloudMode&&<button type="button" onClick={()=>{closeDetail();requestAnimationFrame(()=>{const panel=document.querySelector<HTMLDetailsElement>('.background-tools .metadata-panel');if(panel){panel.open=true;panel.scrollIntoView({block:'start'});panel.querySelector('summary')?.focus({preventScroll:true});}});}}>Metadata and cover maintenance</button>}
-        <button onClick={()=>setShowImport(v=>!v)} aria-expanded={showImport}>{persistentMode?'Import / restore':'Try sample import'}</button>
+        <button onClick={()=>{if(homeOpen)closeDetail();setShowImport(v=>!v);}} aria-expanded={showImport}>{persistentMode?'Import / restore':'Try sample import'}</button>
         {persistentMode && <button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(e instanceof Error?e.message:'Export failed');}}}>Export backup</button>}
         </div></details>
         {persistentMode && <>          <button className="primary-action save-library-action" disabled={!dirty||(cloudMode&&!online)} onClick={()=>void save()}>Save library</button>
@@ -309,7 +346,7 @@ export default function App() {
         try {
           const total=String(data.get('total')??'');
           const next=addAnime(snapshot,{title:String(data.get('title')??''),seasonTitle:String(data.get('season')??''),format:String(data.get('format')) as AnimeFormat,total:total?Number(total):null},newId,now());
-          apply(next); const item=next.entries.at(-1)!; navigateTo(item.id);setTagDraft('');setShowAdd(false);
+          apply(next); const item=next.entries.at(-1)!; navigateTo(item.id,item.title);setTagDraft('');setShowAdd(false);
         }catch(err){setError(err instanceof Error?err.message:'Unable to add anime');}
       }}>
         <label>Anime title<input name="title" required maxLength={200}/></label>
@@ -319,34 +356,35 @@ export default function App() {
         <button className="primary-action" type="submit">Create anime</button>
       </form>}
 
-      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');setTagDraft('');setShowImport(false);closeDetail();}}/>}
-    <div className="workspace">
-      <section hidden={detailOpen} className="catalogue" aria-labelledby="catalogue-heading">
-        <div className="section-heading"><div><h2 tabIndex={-1} id="catalogue-heading">Browse your catalogue</h2></div><span className="count" aria-live="polite">{matches.length>visibleLimit?`${visibleLimit} of ${matches.length} shown`:`${matches.length} anime`}</span></div>
+      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);browseShelf('all');setTagDraft('');setShowImport(false);}}/>}
+    {homeOpen&&<EditorialHome entries={activeEntries} progress={progress} collections={groups} onOpen={choose} onBrowse={browseShelf} onGenre={browseGenre} onCollection={browseCollection}/>}
+    <div className="workspace" hidden={homeOpen}>
+      {!homeOpen&&<section hidden={detailOpen} className="catalogue" aria-labelledby="catalogue-heading">
+        <div className="section-heading"><div><h2 tabIndex={-1} id="catalogue-heading">{cloudMode?catalogueHeading:'Browse your catalogue'}</h2></div><span className="count" aria-live="polite">{matches.length>visibleLimit?`${visibleLimit} of ${matches.length} shown`:`${matches.length} anime`}</span></div>
         <div className="browse-tools">
-          <div className="view-toggle" aria-label="Catalogue layout">{(['grid','list'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>setView(mode)}>{mode==='grid'?'Grid':'List'}</button>)}</div>
-          <label className="filter-search">Search titles or aliases
-            <input type="search" placeholder="Find an anime…" autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} />
-          </label>
+          <div className="view-toggle" aria-label="Catalogue layout">{(['grid','list'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>changeFilters({view:mode})}>{mode==='grid'?'Grid':'List'}</button>)}</div>
+          {!cloudMode&&<label className="filter-search">Search titles or aliases
+            <input type="search" placeholder="Find an anime…" autoComplete="off" value={query} onChange={event => changeFilters({query:event.target.value})} />
+          </label>}
           <details className="filter-panel"><summary>Filters and sorting</summary><div className="filters">
           <label>Watch status
-            <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+            <select value={statusFilter} onChange={event => changeFilters({statusFilter:event.target.value})}>
               <option value="all">All statuses</option>
               {statuses.map(status => <option value={status} key={status}>{status[0]!.toUpperCase() + status.slice(1)}</option>)}
             </select>
           </label>
-          {cloudMode&&<label>Cover artwork<select value={coverFilter} onChange={e=>setCoverFilter(e.target.value)}><option value="all">All artwork</option><option value="linked">Linked cover</option><option value="missing">Missing cover</option></select></label>}
+          {cloudMode&&<label>Cover artwork<select value={coverFilter} onChange={e=>changeFilters({coverFilter:e.target.value})}><option value="all">All artwork</option><option value="linked">Linked cover</option><option value="missing">Missing cover</option></select></label>}
           <label>Genre
-            <select value={genreFilter} onChange={event => setGenreFilter(event.target.value)}>
+            <select value={genreFilter} onChange={event => changeFilters({genreFilter:event.target.value})}>
               <option value="all">All genres</option>
               {genres.map(genre => <option value={genre} key={genre}>{genre}</option>)}
             </select>
           </label>
-          <label>Romance Tag<select value={romanceFilter} onChange={e=>setRomanceFilter(e.target.value)}><option value="all">All</option><option value="yes">Yes</option><option value="no">No</option><option value="unknown">Unspecified</option></select></label>
-          <label>Ending<select value={endingFilter} onChange={e=>setEndingFilter(e.target.value)}><option value="">All endings</option>{[...new Set(snapshot.progress.map(p=>p.ending).filter(Boolean))].sort().map(v=><option key={v} value={v}>{v}</option>)}</select></label>
-          <label>Rewatch Value<select value={rewatchFilter} onChange={e=>setRewatchFilter(e.target.value)}><option value="">All values</option>{[...new Set(snapshot.progress.map(p=>p.rewatchValue).filter(Boolean))].sort().map(v=><option key={v} value={v}>{v}</option>)}</select></label>
-          <label>Sort by<select value={sort} onChange={e=>setSort(e.target.value)}><option value="title">Title</option><option value="rating">Rating</option><option value="recent">Recently updated</option></select></label>
-          <label>Collection<select value={collectionFilter} onChange={e=>setCollectionFilter(e.target.value)}><option value="">All collections</option>{groups.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select></label>
+          <label>Romance Tag<select value={romanceFilter} onChange={e=>changeFilters({romanceFilter:e.target.value})}><option value="all">All</option><option value="yes">Yes</option><option value="no">No</option><option value="unknown">Unspecified</option></select></label>
+          <label>Ending<select value={endingFilter} onChange={e=>changeFilters({endingFilter:e.target.value})}><option value="">All endings</option>{[...new Set(snapshot.progress.map(p=>p.ending).filter(Boolean))].sort().map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+          <label>Rewatch Value<select value={rewatchFilter} onChange={e=>changeFilters({rewatchFilter:e.target.value})}><option value="">All values</option>{[...new Set(snapshot.progress.map(p=>p.rewatchValue).filter(Boolean))].sort().map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+          <label>Sort by<select value={sort} onChange={e=>changeFilters({sort:e.target.value})}><option value="title">Title</option><option value="rating">Rating</option><option value="recent">Recently updated</option></select></label>
+          <label>Collection<select value={collectionFilter} onChange={e=>changeFilters({collectionFilter:e.target.value})}><option value="">All collections</option>{groups.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select></label>
         </div>
         </details>{filtersActive&&<button className="clear-filters" type="button" onClick={clearFilters}>Clear filters</button>}</div>
         {matches.length ? <ul className={'cards cards-'+view}>
@@ -357,7 +395,7 @@ export default function App() {
             const providerScore=item.metadataSources?.at(-1)?.communityRating??row?.score??(item.reference202627===undefined?undefined:scores[item.reference202627]??undefined);
 
             return <li key={item.id}>
-              <a href={animeRoute(window.location.pathname,window.location.search,item.id)} className="series-card"
+              <a href={cloudMode?detailUrl(item.id,item.title):animeRoute(window.location.pathname,window.location.search,item.id)} className="series-card"
                 aria-label={'Open '+item.title+' · '+labelStatus(state.status)+(state.favourite?' · Favourite':'')+(state.rating?' · My rating '+state.rating:'')+(providerScore!==undefined?' · Community '+providerScore:'')} onClick={event => {if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return;event.preventDefault();lastCard.current=event.currentTarget;choose(item);}}>
                 <span aria-hidden="true" className={'poster poster-' + posterTheme}>
                   {cloudMode?<CoverImage key={item.artwork?.url??item.id} url={safePoster(item.artwork?.url)} title={item.title}/>:null}
@@ -375,7 +413,7 @@ export default function App() {
           })}
         </ul> : <p className="empty" role="status">{catalogue.length?'No anime match those filters. Try a different title, genre or status.':showArchived?'No archived anime.':'Your catalogue is empty. Add an anime or import your workbook to get started.'}</p>}
         {matches.length>visibleLimit&&<div className="catalogue-more"><button type="button" onClick={()=>{const first=visibleLimit;setVisibleLimit(n=>n+CATALOGUE_BATCH);requestAnimationFrame(()=>document.querySelectorAll<HTMLAnchorElement>('.catalogue .series-card')[first]?.focus());}}>Show more anime ({matches.length-visibleLimit} remaining)</button></div>}
-      </section>
+      </section>}
 
       <section hidden={!detailOpen} className="detail" aria-labelledby="detail-heading">
         {detailOpen && selected && current && summary ? <div key={selected.id} className="detail-content">
@@ -392,7 +430,7 @@ export default function App() {
                 {selectedReference?.format&&<span>{selectedReference.format}</span>}
                 {communityScore!==undefined&&<span className="gold-text">★ {communityScore}/10 community</span>}
               </div>
-              <div className="genre-tags" aria-label="Browse by genre">{selected.genres.map(genre => <button type="button" key={genre} aria-label={'Browse '+genre+' anime'} onClick={()=>{clearFilters();setShowArchived(false);setGenreFilter(genre);closeDetail();}}>{genre}</button>)}</div>
+              <div className="genre-tags" aria-label="Browse by genre">{selected.genres.map(genre => cloudMode?<a key={genre} href={genreUrl(genre)} aria-label={'Browse '+genre+' anime'} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();browseGenre(genre);}}}>{genre}</a>:<button type="button" key={genre} aria-label={'Browse '+genre+' anime'} onClick={()=>browseGenre(genre)}>{genre}</button>)}</div>
               <p className="synopsis">{selected.synopsis||'Synopsis not available.'}</p>
               <button className="archive-action favourite-action" aria-pressed={current.favourite===true} onClick={()=>perform(()=>setFavourite(snapshot,selected.id,!current.favourite,now()))}>{current.favourite?'Remove from favourites':'Add to favourites'}</button>
               <div className="detail-personal-controls">
@@ -499,18 +537,18 @@ export default function App() {
         </div> : <><h2 id="detail-heading" tabIndex={-1}>Anime unavailable</h2><p className="empty">This title is not in the current catalogue.</p><button className="archive-action" onClick={closeDetail}>Back to catalogue</button></>}
       </section>
     </div>
-      <div hidden={detailOpen} className="journal-dashboard" aria-label="Library statistics">
+      <div hidden={detailOpen||homeOpen||cloudMode} className="journal-dashboard" aria-label="Library statistics">
         <div><strong>{activeEntries.length}</strong><span>Franchises</span></div>
         <div><strong>{watching}</strong><span>Watching</span></div>
         <div><strong>{completed}</strong><span>Completed</span></div>
         <div><strong>{watchedTotal}</strong><span>Episodes watched</span></div>
       </div>
-      <details hidden={detailOpen} className="journal-statistics"><summary>Detailed viewing statistics</summary>
+      <details hidden={detailOpen||homeOpen} className="journal-statistics"><summary>Detailed viewing statistics</summary>
         <dl>{[['Plan to watch',metrics.planned],['On hold',metrics.paused],['Dropped',metrics.dropped],['Rated franchises',metrics.rated],['Mean personal rating',metrics.averageRating===null?'Unrated':metrics.averageRating.toFixed(1)+'/10'],['Known runtime watched',metrics.knownMinutes+' min'],['Watched episodes with unknown runtime',metrics.unknownRuntime]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </details>
     </fieldset>
-    <div className="background-tools" hidden={detailOpen&&!enriching}>
-    {cloudMode&&<BulkMetadata onOpen={setMetadataOpen} reference={reference} snapshot={snapshot} disabled={busy||dirty||saveConflict||needsLogin||!online} onRunning={running=>{lock.current=running;mutationEpoch.current++;setEnriching(running);}} review={entry=>{setShowArchived(false);choose(entry);}} checkpoint={async next=>{
+    <div className="background-tools" hidden={(detailOpen||homeOpen)&&!enriching}>
+    {cloudMode&&<BulkMetadata onOpen={setMetadataOpen} reference={reference} snapshot={snapshot} disabled={busy||dirty||saveConflict||needsLogin||!online} onRunning={running=>{lock.current=running;mutationEpoch.current++;setEnriching(running);}} review={entry=>{choose(entry);}} checkpoint={async next=>{
       try {
         const saved=await repository.save(next.revision,next);
         setSnapshot(saved);setDirty(false);setMessage('Saved to private cloud.');return saved;

@@ -123,7 +123,7 @@ try {
         });
         const expected = variant === 'before' && !existsSync(roots.before + '/dist' + compact) ? full : compact;
         const initialResponse = page.waitForResponse(response => new URL(response.url()).pathname === expected && response.ok());
-        await page.goto(urls[variant] + (variant==='before'?'/?private=1':'/'), { waitUntil: 'domcontentloaded' });
+        await page.goto(urls[variant] + (variant==='before'?'/?private=1':'/all-anime'), { waitUntil: 'domcontentloaded' });
         await page.locator('.series-card').first().waitFor({ state: 'visible' });
         const cardsMs = await page.evaluate(() => performance.now());
         const response = await initialResponse;

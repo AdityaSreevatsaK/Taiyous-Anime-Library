@@ -61,3 +61,9 @@ Browser checks cover first keyboard Tab to the skip link, native brand links, ge
 
 ## Private-only entry
 Production root loads the authenticated journal; 401 initiates a single automatic OAuth attempt per pending ten-minute attempt, and explicit sign-out leaves a manual sign-in link. The callback returns to the canonical root and restores a validated opaque detail fragment from short-lived tab storage. No credentials or journal records are stored there. Browser tests exercise existing session, legacy bookmark, automatic login, return navigation, failed-attempt fallback and logout. Deployed-build tests intercept the API and login navigation, verify that legacy/demo/local flags cannot activate production fixtures, and keep actual signed-out API security checks independent. Local development fixtures are now explicit `/?demo=1`.
+
+## Editorial home and catalogue
+Private-only root renders the cover-led editorial overview from the authenticated snapshot. Dedicated `/all-anime` refreshes and navigates independently; global search and shelf links filter the same complete catalogue; native title fragments remain compatible. CI verifies home, catalogue and detail across six viewport widths on the exact Pages deployment using fictional intercepted records and covers. The benchmark measures the dedicated full catalogue against its exact pre-home base. OAuth return route and private-only access remain covered.
+
+## Navigable private views
+Tests cover canonical shelf paths, combined filters, Unicode and duplicate title IDs, invalid/unknown destinations, legacy details, new tabs, refresh, Back/Forward and restoring filtered routes after OAuth. Production checks fetch every new route shell with no-store and validate the same exact asset hashes and owner-only API boundary. No private title or filter values enter request paths.
