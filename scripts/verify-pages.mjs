@@ -38,6 +38,10 @@ for(let i=0;i<18;i++){
     origin=await previewOrigin();
     const response=await request(origin+'/?private=1');
     assert.equal(response.status,200,'Pages app shell');
+    assert.match(response.headers.get('content-security-policy')??'',/frame-ancestors 'none'/,'App CSP');
+    assert.equal(response.headers.get('x-content-type-options'),'nosniff','App content type protection');
+    assert.equal(response.headers.get('x-frame-options'),'DENY','App frame protection');
+    assert.equal(response.headers.get('referrer-policy'),'no-referrer','App referrer protection');
     assert.equal(hash(await response.text()),hash(html),'Pages HTML differs from local build');
     assetEvidence=[];
     for(const asset of assets){
@@ -50,6 +54,14 @@ for(let i=0;i<18;i++){
     const auth=await request(origin+'/api/library');
     authStatus=auth.status;
     assert.ok(event.pull_request?[401,503].includes(authStatus):authStatus===401,'Signed-out API must reject access');
+    assert.match(auth.headers.get('cache-control')??'',/no-store/,'Private API must not cache');
+    assert.match(auth.headers.get('content-security-policy')??'',/default-src 'none'/,'Private API CSP');
+    // Empty invalid payloads without cookies cannot make a valid data mutation.
+    const sameOrigin=await request(origin+'/api/library',{method:'PUT',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'});
+    const foreignOrigin=await request(origin+'/api/library',{method:'PUT',headers:{Origin:'https://example.invalid','Content-Type':'application/json'},body:'{}'});
+    assert.ok(event.pull_request?[401,503].includes(sameOrigin.status):sameOrigin.status===401,'Unauthenticated write must be rejected');
+    assert.ok(event.pull_request?[403,503].includes(foreignOrigin.status):foreignOrigin.status===403,'Cross-origin write must be rejected');
+    writeFileSync(output+'/security.json',JSON.stringify({appHeaders:true,apiNoStore:true,apiCsp:true,signedOutRead:authStatus,signedOutWrite:sameOrigin.status,crossOriginWrite:foreignOrigin.status},null,2)+'\n');
     lastError=undefined;break;
   }catch(error){lastError=error;if(i<17)await sleep(10000);}
 }

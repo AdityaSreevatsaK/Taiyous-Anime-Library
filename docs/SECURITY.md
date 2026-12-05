@@ -5,7 +5,7 @@ Assets: private catalogues, personal viewing/reading history, owner credentials,
 
 ## Trust boundaries
 1. Public browser code is **not secret**, even if the GitHub repo is private. No tokens in Vite `VITE_*`, JavaScript bundles, localStorage, screenshots, source maps or CI logs.
-2. Any future serverless backend is a separate trust boundary; session validation, owner checks and input validation must occur server-side.
+2. The same-origin Pages Functions backend is a separate trust boundary; it validates sessions, the authorised owner, request origins and input server-side.
 3. Private cloud storage must enforce both access and object-level authorisation. The Novel Library's Hugging Face OAuth session is for its own origin and MUST NOT be assumed to provide shared SSO.
 4. Importers treat all files, tags, titles and provider responses as untrusted.
 5. Offline caches are accessible to browser users on that device; do not claim device encryption unless implemented.
@@ -31,5 +31,5 @@ Use only user-owned, authorised or appropriately licensed media and metadata. Ke
 ## Security tests
 Unit tests for malicious strings, invalid IDs, malformed manifests and boundary values. Integration tests for unauthorised reads/writes, expired credentials, CSRF, conflict rejection, failed uploads, rollback, and offline cache eviction. Do not run private integration tests in public CI without isolated disposable fixtures.
 
-## Public Cloudflare Pages demo boundary (18 November 2026)
-Git-connected Cloudflare Pages publishes only the in-memory fictional catalogue. The static site is fully public and has no login or protected route. Any private anime/episode metadata, real watch history, OAuth token, API key or licensed video must stay out of its source/build. Do not change this boundary implicitly when adding private persistence. Cloudflare can deploy on `master` changes **independently of CI success**: review source and safeguard branch merges before approving any private integration. See [demo preview runbook](DEMO_PREVIEW.md).
+## Public and private deployment boundary
+Cloudflare Pages exposes only the fictional public demonstration and the public application shell. The private journal API requires an owner-verified session and rejects cross-origin writes. Private API responses carry no-store and restrictive CSP headers. No personal records or credentials may enter static build artefacts, screenshots or repository fixtures. The release check verifies security headers, signed-out reads, signed-out invalid write requests and cross-origin invalid write requests without owner credentials. The locked dependency audit fails CI on high or critical advisories. Actual owner sign-in, real-device testing and recovery remain distinct operational checks. See [private setup](PRIVATE_SETUP.md).

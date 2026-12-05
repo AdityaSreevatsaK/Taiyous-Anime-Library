@@ -9,14 +9,14 @@ The public demonstration does not connect to private storage. The private journa
 - Restrict configuration to the intended deployment environment; preview hosts must not have production bindings. Use rate limiting on sign-in and callback routes before public activation.
 
 ## Security and operational acceptance
-State and S256 PKCE, one-time database-backed attempts, exact origin/redirect, provider userinfo, owner subject check, hashed revocable session tokens, Secure HttpOnly cookies, same-origin mutation checks and revision-guarded D1 writes are implemented. Sessions expire after 12 hours; OAuth attempts after 10 minutes. Provider tokens are not persisted. The app uses explicit saves; stale revisions reject rather than overwrite.
+State and S256 PKCE, one-time database-backed attempts, exact origin/redirect, provider userinfo, owner subject check, hashed revocable session tokens, Secure HttpOnly cookies, same-origin mutation checks and revision-guarded D1 writes are implemented. Sessions expire after 12 hours; OAuth attempts after 10 minutes. Provider tokens are not persisted. The app uses guarded autosave and explicit manual saves; stale revisions reject rather than overwrite.
  
 Before activating: use a dedicated staging environment, validate actual D1 migrations/RETURNING behaviour, OAuth token exchange and owner subject, cross-device collisions, logout/replay and CSRF, browser storage isolation, secure headers, rate limits, backup and recovery, Cloudflare quotas, and deployment rollback. Review database restoration with exported JSON and versioned backups. Do not enter private history until the real deployment is verified.
  
 References: https://huggingface.co/docs/hub/en/oauth and https://developers.cloudflare.com/d1/platform/limits/
 
 ## Metadata and data limits
-The owner-initiated TVmaze lookup requests only the entered show title. TVmaze documents CC BY-SA API reuse with attribution and ShareAlike. The journal retains source IDs and links and fills missing year/genres only. Validate live matching/rate limiting and attribution before production; no artwork or playback has been enabled.
+The owner-initiated TVmaze lookup requests only the entered show title. TVmaze documents CC BY-SA API reuse with attribution and ShareAlike. The journal retains source IDs and links and fills missing year/genres only. Allowlisted provider-hosted artwork is supported; playback is not. Background enrichment only fills eligible missing metadata under revision guards. Live provider coverage and owner review remain ongoing checks.
 
 The current canonical snapshot limit is 1.5 MB, below D1's documented 2 MB row/string limit. Use JSON backups and a reviewed partitioning migration before a collection exceeds that limit; never silently truncate or discard viewing records. The XLSX parser is bounded to 1.5 MB compressed, 12 MB expanded, 20 worksheets, 1,000 data rows and 40 columns per non-empty sheet. CSV has the same row and column limits.
 

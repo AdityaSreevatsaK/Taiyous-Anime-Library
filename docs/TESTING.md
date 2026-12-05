@@ -55,3 +55,6 @@ Release evidence now includes exact Pages HTML and JS/CSS asset comparison, sign
 
 ## Autosave and catalogue scaling
 Import tests wait for the durable autosave status and reload the stored journal rather than racing the manual-save button. The explicit manual-save test remains. A 125-title fictional catalogue checks bounded 60-card batches, keyboard focus on newly revealed cards and search over all records. Background enrichment verifies the configured owner row and consistent read revision before updating missing metadata; a missing owner is an error, not a successful zero-result run. Existing daily/manual master enrichment also runs after changes to its own code or workflow, with the same revision and privacy safeguards.
+
+## Release acceptance hardening
+Browser checks cover first keyboard Tab to the skip link, native brand links, genre navigation, offline draft edits with reconnect autosave, and a late visibility refresh racing an unsaved edit and a server revision conflict. The deployed gate checks application CSP/frame/referrer/content-type headers, private API no-store/CSP, signed-out reads and invalid unauthenticated or cross-origin writes (no credentials or valid data). The locked npm dependency audit gates high/critical vulnerabilities. These checks do not replace assistive technology, authenticated live-device testing or human visual acceptance.

@@ -44,6 +44,7 @@ export default function App() {
   const detailOpen = Boolean(selectedId);
   const [online,setOnline] = useState(navigator.onLine);
   const lastCard=useRef<HTMLAnchorElement|null>(null);
+  const previousRoute=useRef<string|null>(null);
   useEffect(()=>{
     const update=()=>setOnline(navigator.onLine);
     window.addEventListener('online',update); window.addEventListener('offline',update);
@@ -101,6 +102,10 @@ export default function App() {
   useEffect(()=>{
     if(!loaded)return;
     setTagDraft(snapshot.progress.find(p=>p.animeId===selectedId)?.tags.join(', ')??'');
+    const prior=previousRoute.current;
+    previousRoute.current=selectedId;
+    // Only move focus after an actual route change, including under StrictMode.
+    if(prior===null||prior===selectedId)return;
     const frame=requestAnimationFrame(()=>{
       if(selectedId){window.scrollTo(0,0);document.getElementById('detail-heading')?.focus({preventScroll:true});}
       else if(lastCard.current?.isConnected && lastCard.current.getClientRects().length)lastCard.current.focus();
@@ -242,8 +247,10 @@ export default function App() {
     <a className="skip-link" href={detailOpen?'#detail-heading':'#catalogue-heading'} onClick={e=>{e.preventDefault();document.getElementById(detailOpen?'detail-heading':'catalogue-heading')?.focus();}}>Skip to {detailOpen?'anime information':'catalogue'}</a>
     <header className={'masthead'+(detailOpen?' masthead-compact':'')}>
       <div className="topline">
-        <img className="brand-symbol" src="/branding/sun-dark.webp" width={32} height={32} alt="" aria-hidden="true"/>
-
+        <a className="brand-home" aria-label="Taiyou's Anime Library catalogue" href={animeRoute(window.location.pathname,window.location.search,'')} onClick={event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();clearFilters();setShowArchived(false);closeDetail();}}>
+          <img className="brand-symbol" src="/branding/sun-dark.webp" width={32} height={32} alt=""/>
+          <span className="compact-wordmark" aria-hidden="true">Taiyou’s <em>Anime Library</em></span>
+        </a>
         <span className="demo-pill">{cloudMode?<><span className={'connection-dot'+(cloudStatus==='Connected'?' connected':'')} aria-hidden="true"/><span>Private owner journal</span><span className="cloud-state">{cloudStatus}</span></>:localMode ? 'Local journal · not signed in' : 'Synthetic demo'}</span>
       </div>
       <div className="headline"><h1>Taiyou’s <em>Anime Library</em></h1></div>
@@ -251,7 +258,7 @@ export default function App() {
       {!online && <p className="notice" role="status">{cloudMode?'Offline. Keep this tab open to retain unsaved edits.':'Offline'}</p>}
     </header>
 
-    <fieldset className="journal-workspace" disabled={busy||enriching}>
+    <fieldset className={'journal-workspace'+(detailOpen?' detail-workspace':'')} disabled={busy||enriching}>
       <nav className="journal-navigation" aria-label="Journal views" onClick={e=>{if((e.target as HTMLElement).closest('button'))closeDetail();}}>
         <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='all'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');}}>All anime</button>
         <button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='watching'} onClick={()=>{setShowArchived(false);setFavouritesOnly(false);setStatusFilter('watching');setCollectionFilter('');}}>Currently watching</button>
@@ -270,7 +277,7 @@ export default function App() {
         <button onClick={()=>setShowImport(v=>!v)} aria-expanded={showImport}>{persistentMode?'Import / restore':'Try sample import'}</button>
         {persistentMode && <button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(e instanceof Error?e.message:'Export failed');}}}>Export backup</button>}
         </div></details>
-        {persistentMode && <>          <button className="primary-action" disabled={!dirty} onClick={()=>void save()}>Save library</button>
+        {persistentMode && <>          <button className="primary-action save-library-action" disabled={!dirty||(cloudMode&&!online)} onClick={()=>void save()}>Save library</button>
           <span role="status">{busy?'Saving…':dirty?'Unsaved changes':message||(cloudMode?'':'No unsaved changes')}</span>{cloudMode&&<button onClick={()=>void logout()}>Sign out</button>}</>}
       </div>
       {error && <p className="journal-error" role="alert">{error}</p>}
@@ -293,7 +300,7 @@ export default function App() {
       {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);setShowArchived(false);setFavouritesOnly(false);setStatusFilter('all');setCollectionFilter('');setTagDraft('');setShowImport(false);closeDetail();}}/>}
     <div className="workspace">
       <section hidden={detailOpen} className="catalogue" aria-labelledby="catalogue-heading">
-        <div className="section-heading"><div><h2 tabIndex={-1} id="catalogue-heading">Browse your catalogue</h2></div><span className="count" aria-live="polite">{Math.min(matches.length,visibleLimit)} of {matches.length} shown</span></div>
+        <div className="section-heading"><div><h2 tabIndex={-1} id="catalogue-heading">Browse your catalogue</h2></div><span className="count" aria-live="polite">{matches.length>visibleLimit?`${visibleLimit} of ${matches.length} shown`:`${matches.length} anime`}</span></div>
         <div className="browse-tools">
           <div className="view-toggle" aria-label="Catalogue layout">{(['grid','list'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>setView(mode)}>{mode==='grid'?'Grid':'List'}</button>)}</div>
           <label className="filter-search">Search titles or aliases
@@ -363,7 +370,7 @@ export default function App() {
                 {selectedReference?.format&&<span>{selectedReference.format}</span>}
                 {communityScore!==undefined&&<span className="gold-text">★ {communityScore}/10 community</span>}
               </div>
-              <div className="genre-tags">{selected.genres.map(genre => <span key={genre}>{genre}</span>)}</div>
+              <div className="genre-tags" aria-label="Browse by genre">{selected.genres.map(genre => <button type="button" key={genre} aria-label={'Browse '+genre+' anime'} onClick={()=>{clearFilters();setShowArchived(false);setGenreFilter(genre);closeDetail();}}>{genre}</button>)}</div>
               <p className="synopsis">{selected.synopsis||'Synopsis not available.'}</p>
               <button className="archive-action favourite-action" aria-pressed={current.favourite===true} onClick={()=>perform(()=>setFavourite(snapshot,selected.id,!current.favourite,now()))}>{current.favourite?'Remove from favourites':'Add to favourites'}</button>
               <div className="detail-personal-controls">
