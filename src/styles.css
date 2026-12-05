@@ -346,3 +346,75 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
 @media(max-width:750px){.private-shell .private-topbar{padding:11px 12px}.private-shell .topline{gap:9px}.private-shell .demo-pill{margin-left:auto;flex:0 1 auto;font-size:11px}.private-shell .demo-pill>span:nth-child(2){display:none}.global-anime-search{width:100%;margin:0}.private-shell .journal-navigation{flex-wrap:wrap;padding:0 4px}.private-shell .journal-navigation button,.private-shell .shelf-nav-link{min-height:42px;padding:7px;font-size:11px}.private-shell .journal-navigation small{font-size:10px}.private-shell .cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .private-shell .genre-tags a{display:inline-flex;align-items:center;min-height:32px;border:1px solid #43566b;border-radius:6px;padding:6px 10px;color:#e4c88f;text-decoration:none;font-size:12px}.private-shell .genre-tags a:hover{border-color:#e4c88f}.private-shell .archive-menu-link{display:block;padding:9px 12px;color:#f4efe7;text-decoration:none;border:1px solid #43566b;border-radius:6px;text-align:center}
+
+/* Catalogue polish: compact Novel-style cloud disclosure and spaced toolbar. */
+.private-shell .topline{gap:12px 18px;align-items:center}
+.private-shell .private-topbar{padding:12px 18px}
+.header-menu{position:relative;flex:0 0 auto;min-width:0}
+.header-menu-trigger{display:flex;align-items:center;justify-content:center;gap:9px;min-height:42px;background:transparent;border:1px solid transparent;border-radius:7px;color:#e4eaf2;padding:8px 11px;font-size:13px}
+.header-menu-trigger:hover,.header-menu-trigger[aria-expanded=true]{background:#213248;border-color:#53637b}
+.cloud-menu .header-menu-trigger{padding:8px;min-width:44px}
+.cloud-symbol{position:relative;display:inline-flex;align-items:center;gap:9px;min-height:27px}
+.cloud-symbol>svg{width:27px;height:27px}
+.cloud-indicator{position:absolute;left:19px;top:18px;width:10px;height:10px;border:2px solid #172536;border-radius:50%;background:#e7be81}
+.cloud-indicator.connected{background:#8ecba6}
+.cloud-indicator.disconnected{background:#ef9a91}
+.cloud-symbol small{padding-left:4px;color:#e7be81;font-size:11px}
+.header-menu-panel{position:absolute;top:calc(100% + 9px);left:0;z-index:65;width:min(310px,calc(100vw - 44px));padding:16px;background:#172536;border:1px solid #53637b;border-radius:9px;box-shadow:0 14px 36px #050a12aa;color:#f4efe7;text-align:left}
+.header-menu-panel h2{font:600 17px/1.35 Georgia,serif;margin:0 0 12px}
+.header-menu-panel p{font-size:12px;line-height:1.6;color:#c1cbd8;margin:8px 0 13px}
+.header-menu-actions{display:grid;gap:8px}
+.header-menu-panel .header-menu-actions button,.header-menu-panel .header-menu-actions a{display:flex;align-items:center;min-height:40px;justify-content:flex-start;padding:9px 12px;border:1px solid #43566b;border-radius:6px;background:#1c2d41;color:#f4efe7;text-decoration:none;font-size:12px;text-align:left;white-space:normal}
+.header-menu-panel .header-menu-actions button:hover,.header-menu-panel .header-menu-actions a:hover{border-color:#d5b17b;background:#263b53}
+.header-menu-panel .header-menu-actions button:disabled{opacity:.55;cursor:default}
+.private-shell .journal-navigation{position:relative;gap:4px 6px;align-items:center;padding:0 10px}
+.private-shell .master-menu{margin-left:auto}
+.private-shell .master-menu .header-menu-trigger{border:1px solid #53637b;border-radius:7px;min-height:38px;color:#e4c88f;padding:7px 11px;margin:6px 0}
+.private-shell .master-menu .header-menu-trigger svg{width:16px;height:16px;flex:none}
+.master-menu .header-menu-panel{left:auto;right:0}
+.private-shell .global-anime-search{gap:9px;padding:0 10px;background:#101d2d;border:1px solid #53637b;border-radius:7px;color:#b7c6d7}
+.global-anime-search>svg{flex:none;width:17px;height:17px}
+.private-shell .global-anime-search input{border:0;background:transparent;padding:7px 0;min-height:40px}
+.global-anime-search:focus-within{outline:2px solid #e7be81;outline-offset:2px}
+.global-anime-search input:focus{outline:none}
+.global-anime-search input::-webkit-search-cancel-button{display:none}
+.global-anime-search button{flex:none;border:0;background:none;color:#d6e0eb;font-size:21px;padding:4px 6px}
+.private-shell .journal-announcement{position:fixed;right:clamp(14px,3vw,54px);top:14px;z-index:80;background:#172536ee;color:#e0e9ef;border-radius:7px;padding:8px 12px;box-shadow:0 4px 16px #0005;font-size:12px;pointer-events:none}
+.private-shell .journal-announcement:empty{display:none}
+.private-shell .workspace{margin-top:21px}
+.private-shell .browse-tools{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;margin:10px 0 20px}
+.primary-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;order:0;min-width:0}
+.compact-filter{display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:0 10px;border:1px solid #53637b;border-radius:7px;color:#d4deea;background:#172536}
+.compact-filter svg{flex:none;width:16px;height:16px;color:#e4c88f}
+.compact-filter select{min-width:0;max-width:210px;background:transparent;border:0;color:#f4efe7;font-size:12px;padding:9px 6px 9px 0}
+.compact-filter option{background:#172536;color:#f4efe7}
+.private-shell .filter-panel{order:1;flex:0 1 auto;min-width:0}
+.private-shell .filter-panel summary{display:flex;align-items:center;gap:8px;min-height:42px;border:1px solid #53637b;border-radius:7px;padding:9px 12px;background:#172536;color:#e4c88f;font-size:12px;list-style:none}
+.private-shell .filter-panel summary::-webkit-details-marker{display:none}
+.private-shell .filter-panel summary svg{width:16px;height:16px;flex:none}
+.private-shell .filter-panel[open]{flex:1 1 100%;order:4}
+.private-shell .filter-panel .filters{margin-top:12px;padding:14px;border:1px solid #43566b;border-radius:8px;background:#142131;gap:14px}
+.private-shell .clear-filters{order:2;margin:0;min-height:42px;border-radius:7px}
+.private-shell .view-toggle{order:3;margin-left:auto;gap:8px}
+.private-shell .view-toggle button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 12px;border-radius:7px;font-size:12px}
+.private-shell .view-toggle button svg{width:15px;height:15px;flex:none}
+.title-cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:clamp(5px,.65vw,12px);padding:12% 9%;text-align:center;color:#f1e3c5;background:radial-gradient(ellipse at 50% 17%,#52627c 0,transparent 50%),linear-gradient(155deg,#293e58,#111e30 78%);overflow:hidden;isolation:isolate;container-type:inline-size}
+.title-cover:before{content:'';position:absolute;inset:5%;border:1px solid #e4c88f62;box-shadow:inset 0 0 0 3px #10182455;pointer-events:none;z-index:-1}
+.title-cover-1{background:radial-gradient(ellipse at 50% 17%,#76585a,transparent 50%),linear-gradient(155deg,#553b46,#231e31)}
+.title-cover-2{background:radial-gradient(ellipse at 50% 17%,#536f69,transparent 50%),linear-gradient(155deg,#2f4b47,#14292b)}
+.title-cover-3{background:radial-gradient(ellipse at 50% 17%,#8c7050,transparent 50%),linear-gradient(155deg,#604b38,#2b2528)}
+.title-cover-mark{width:clamp(18px,26cqi,48px);height:auto;flex:none}
+.title-cover-mark img{display:block;width:100%;height:auto;object-fit:contain}
+.title-cover-rule{height:1px;width:45%;background:#e7be8199;flex:none}
+.title-cover-name{font:600 clamp(10px,14cqi,24px)/1.12 Georgia,serif;overflow-wrap:anywhere;max-width:100%;min-width:0;max-height:48%;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5}
+.title-cover-edition{font-size:clamp(5px,5cqi,9px);font-weight:700;letter-spacing:.12em}
+.title-cover-label{font-size:clamp(6px,5cqi,10px);color:#e5d2ae}
+.home-poster{position:relative}
+.home-poster .title-cover{gap:3px;padding:9%}
+.home-poster .title-cover-name{font-size:clamp(7px,14cqi,12px)}
+.home-poster .title-cover-edition,.home-poster .title-cover-label{display:none}
+.cards-list .title-cover{gap:3px;padding:9%}
+.cards-list .title-cover-name{font-size:clamp(8px,14cqi,12px)}
+.cards-list .title-cover-edition{display:none}
+@media(max-width:750px){.private-shell .topline{gap:10px}.private-shell .cloud-menu{margin-left:auto}.cloud-menu .header-menu-panel{left:auto;right:0}.private-shell .global-anime-search{width:100%;margin:0}.private-shell .journal-navigation{padding:0 5px;gap:4px}.private-shell .master-menu .header-menu-trigger{font-size:11px;padding:6px 8px}.private-shell .browse-tools{gap:8px}.primary-filters{width:100%;gap:8px}.compact-filter{flex:1 1 100px}.compact-filter select{width:100%;max-width:100%}.private-shell .view-toggle button{padding:7px 9px;font-size:11px}.private-shell .filter-panel summary{padding:8px 9px;font-size:11px}.private-shell .filter-panel[open]{order:4}.private-shell .journal-announcement{max-width:calc(100vw - 28px)}}
+@media(max-width:390px){.private-shell .view-toggle button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.private-shell .view-toggle button{min-width:42px}.header-menu-panel{width:min(270px,calc(100vw - 44px))}}

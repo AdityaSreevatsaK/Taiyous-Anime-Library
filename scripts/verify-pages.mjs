@@ -7,7 +7,7 @@ import {chromium} from '@playwright/test';
 import {entries,initialProgress,collections} from '../src/data/catalogue.ts';
 
 const fixtureImages=new Map(entries.slice(0,2).map((_,i)=>['https://static.tvmaze.com/uploads/images/fictional-'+i+'.webp',readFileSync('public/art/landscape-'+i+'.webp')]));
-const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:entries.map((entry,i)=>({...entry,artwork:i<2?{url:[...fixtureImages.keys()][i],source:'Fictional fixture',licence:'Synthetic test art',attribution:'Local test fixture'}:undefined,metadataSources:i===0?[{provider:'tvmaze',externalId:1,retrievedAt:'2026-01-01',communityRating:8.5,listedEpisodeCount:7}]:undefined})),progress:initialProgress,collections,seasonAnnotations:[]};
+const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:entries.map((entry,i)=>({...entry,artwork:i<2?{url:[...fixtureImages.keys()][i],source:'Fictional fixture',licence:'Synthetic test art',attribution:'Local test fixture'}:undefined,metadataSources:i===0?[{provider:'tvmaze',externalId:1,retrievedAt:'2026-01-01',communityRating:8.482727272727273,listedEpisodeCount:7}]:undefined})),progress:initialProgress,collections,seasonAnnotations:[]};
 
 const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
 const production='https://taiyous-anime-library.pages.dev';
@@ -49,6 +49,10 @@ for(let i=0;i<18;i++){
       assert.equal(hash(await shell.text()),hash(html),'Route shell differs '+path);
       assert.match(shell.headers.get('cache-control')??'',/no-store/,'Route shell must not cache '+path);
     }
+    const favicon=await request(origin+'/branding/favicon.svg');
+    assert.equal(favicon.status,200,'Bookmark favicon unavailable');
+    assert.match(favicon.headers.get('content-type')??'',/image\/svg\+xml/,'Favicon MIME type');
+    assert.equal(hash(await favicon.text()),hash(readFileSync('dist/branding/favicon.svg','utf8')),'Favicon differs');
     assetEvidence=[];
     for(const asset of assets){
       const remote=await request(origin+asset);
@@ -126,7 +130,14 @@ try{
       await page.locator('.cover-image').first().waitFor();
       await page.evaluate(()=>Promise.all([...document.images].filter(i=>i.loading!=='lazy'||i.getBoundingClientRect().top<innerHeight).map(i=>i.decode().catch(()=>{}))));
       assert.ok(await page.locator('.cover-image').first().evaluate(i=>i.naturalWidth>0),'Fixture cover did not load');
+      assert.ok(await page.locator('.title-cover-name').first().isVisible(),'Missing cover has title jacket');
+      assert.ok(await page.getByText('Community 8.5/10',{exact:true}).first().isVisible(),'Community score rounded');
+      assert.equal(await page.getByRole('button',{name:'Sign out',exact:true}).count(),0,'Sign out must not clutter catalogue');
+      assert.equal(await page.getByRole('button',{name:'+ Add anime',exact:true}).count(),0,'Management must not clutter catalogue');
+      const grid=await page.getByRole('button',{name:'Grid',exact:true}).boundingBox(),list=await page.getByRole('button',{name:'List',exact:true}).boundingBox();
+      assert.ok(list.x-grid.x-grid.width>=7,'Grid/List controls touch at '+width);
       await page.screenshot({path:output+'/catalogue-'+width+'.png',animations:'disabled'});
+      if(width===390||width===1860){const cloud=page.getByRole('button',{name:'Cloud settings, connected'});await cloud.click();await page.getByRole('button',{name:'Sign out',exact:true}).waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Cloud menu overflow');await page.screenshot({path:output+'/cloud-'+width+'.png',animations:'disabled'});await page.keyboard.press('Escape');await page.getByRole('button',{name:'Master controls',exact:true}).click();await page.getByRole('button',{name:'Export backup'}).waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Management menu overflow');await page.screenshot({path:output+'/management-'+width+'.png',animations:'disabled'});await page.keyboard.press('Escape');}
       await page.getByRole('link',{name:/The Azure Archive/}).click();
       await page.getByRole('heading',{name:'The Azure Archive',exact:true}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Detail overflow at '+width);

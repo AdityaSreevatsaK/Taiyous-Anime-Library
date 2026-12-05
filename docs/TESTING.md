@@ -67,3 +67,5 @@ Private-only root renders the cover-led editorial overview from the authenticate
 
 ## Navigable private views
 Tests cover canonical shelf paths, combined filters, Unicode and duplicate title IDs, invalid/unknown destinations, legacy details, new tabs, refresh, Back/Forward and restoring filtered routes after OAuth. Production checks fetch every new route shell with no-store and validate the same exact asset hashes and owner-only API boundary. No private title or filter values enter request paths.
+
+Catalogue polish checks: score rounding and zero/unrated distinction, title jackets for absent and failed artwork, favicon bytes/MIME, native disclosures and Escape/outside click, manual save and sign-out, shelf-preserving clear filters, spaced grid/list controls and overflow at six deployed viewport widths. Verify cover recovery still counts provider-linked artwork rather than generated jackets. No private writes for visual tests.
