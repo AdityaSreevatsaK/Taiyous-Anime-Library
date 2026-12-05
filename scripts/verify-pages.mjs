@@ -43,6 +43,9 @@ for(let i=0;i<18;i++){
     assert.equal(response.headers.get('x-frame-options'),'DENY','App frame protection');
     assert.equal(response.headers.get('referrer-policy'),'no-referrer','App referrer protection');
     assert.equal(hash(await response.text()),hash(html),'Pages HTML differs from local build');
+    const catalogueShell=await request(origin+'/all-anime');
+    assert.equal(catalogueShell.status,200,'Dedicated catalogue route');
+    assert.equal(hash(await catalogueShell.text()),hash(html),'Catalogue shell differs');
     assetEvidence=[];
     for(const asset of assets){
       const remote=await request(origin+asset);
@@ -85,7 +88,7 @@ try{
     await page.goto(origin+'/');
     await page.getByText('Signed out.',{exact:true}).waitFor();
     assert.equal(attempts,1,'Root must initiate sign-in once');
-    for(const query of ['?demo=1','?local=1','?private=0','?private=1']){
+    for(const query of ['?demo=1','?local=1','?private=0','?private=1','all-anime']){
       await page.goto(origin+'/'+query);
       await page.getByRole('link',{name:'Sign in with Hugging Face'}).waitFor();
       assert.equal(await page.locator('.series-card').count(),0,'Production query must not expose demo or local data');
@@ -110,7 +113,12 @@ try{
       });
       const page=await context.newPage();
       await page.goto(origin+'/',{waitUntil:'networkidle'});
-      await page.getByRole('heading',{name:'Browse your catalogue'}).waitFor();
+      await page.getByRole('heading',{name:'Where stories come alive.'}).waitFor();
+      await page.locator('.home-jacket:not(.home-jacket-pending)').first().waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Home overflow at '+width);
+      await page.screenshot({path:output+'/home-'+width+'.png',animations:'disabled'});
+      await page.getByRole('link',{name:'Explore all anime'}).click();
+      await page.getByRole('heading',{name:'All Anime',exact:true}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Catalogue overflow at '+width);
       await page.locator('.cover-image').first().waitFor();
       await page.evaluate(()=>Promise.all([...document.images].filter(i=>i.loading!=='lazy'||i.getBoundingClientRect().top<innerHeight).map(i=>i.decode().catch(()=>{}))));
@@ -125,7 +133,7 @@ try{
       await page.reload();
       await page.getByRole('heading',{name:'The Azure Archive',exact:true}).waitFor();
       await page.getByRole('button',{name:'Back to catalogue'}).click();
-      await page.getByRole('heading',{name:'Browse your catalogue'}).waitFor();
+      await page.getByRole('heading',{name:'All Anime',exact:true}).waitFor();
       evidence.viewports.push(width);
     }finally{await context.close();}
   }

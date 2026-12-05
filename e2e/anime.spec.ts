@@ -112,7 +112,7 @@ test('sample CSV preview imports explicitly selected fictional rows only',async(
 
 test('private journal fails closed without configuration and offers login only after 401',async({page})=>{
   await page.route('**/api/library',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"not configured"}'}));
-  await page.goto('/?private=1');
+  await page.goto('/all-anime?private=1');
   await expect(page.getByText('Private cloud is not configured.')).toBeVisible();
   await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
@@ -167,7 +167,7 @@ test('private journal uses revision-aware transport without writing local browse
     }
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(stored)});
   });
-  await page.goto('/?private=1');
+  await page.goto('/all-anime?private=1');
   await expect(page.getByText('Private owner journal',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
   await page.getByLabel('Anime title',{exact:true}).fill('Cloud test franchise');
@@ -208,7 +208,7 @@ test('favourites and collection management preserve the franchise and its histor
 test('stale cloud saves preserve a draft and allow an explicit reload',async({page})=>{
   const saved={schemaVersion:1,mediaKind:'anime',revision:2,entries:[],progress:[],seasonAnnotations:[],collections:[]};
   await page.route('**/api/library',route=>route.fulfill({status:route.request().method()==='PUT'?409:200,contentType:'application/json',body:JSON.stringify(route.request().method()==='PUT'?{error:'Revision conflict'}:saved)}));
-  await page.goto('/?private=1');
+  await page.goto('/all-anime?private=1');
   await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
   await page.getByLabel('Anime title',{exact:true}).fill('Unsaved fictional draft');
   await page.getByRole('button',{name:'Create anime',exact:true}).click();
@@ -275,7 +275,7 @@ test('enrichment saves each match, resumes after a pause and keeps uncertain tit
     return r.fulfill({json:{results:[]}});
   });
   await page.route('**/api/metadata/detail',r=>r.fulfill({json:{result:{...hit,communityRating:7,listedEpisodeCount:3}}}));
-  await page.goto('/?private=1');
+  await page.goto('/all-anime?private=1');
   await page.getByText('Enrich library metadata',{exact:true}).click();
   await page.getByRole('button',{name:/Enrich remaining/}).click();
   await expect.poll(()=>saved.revision).toBe(4);
@@ -309,7 +309,7 @@ test('recheck resolves a qualified film without changing its journal or querying
   });
   const records=['TV','MOVIE'].map((format,id)=>({id,format,title:'Copper Sea',studios:[],aliases:[],related:[]}));
   await page.route('**/reference/*.gz',r=>r.fulfill({body:gzipSync(JSON.stringify(records))}));
-  await page.goto('/?private=1');
+  await page.goto('/all-anime?private=1');
   await page.getByText(/Enrich library metadata/).click();
   await page.getByText('Review uncertain matches').click();
   await page.getByRole('button',{name:'Recheck unresolved titles'}).click();
@@ -345,7 +345,7 @@ test('missing cover recovery uses the selected TV reference and saves only eligi
   });
   await page.route('**/api/metadata/detail',r=>r.fulfill({json:{result:{...hit,listedEpisodeCount:12}}}));
   await page.route(poster,r=>r.fulfill({status:404}));
-  await page.goto('/?private=1');
+  await page.goto('/all-anime?private=1');
   await page.getByText('Enrich library metadata',{exact:true}).click();
   await page.getByRole('button',{name:'Find missing covers'}).click();
   await expect(page.getByText('1 of 2 active titles have a linked cover.')).toBeVisible();
@@ -399,7 +399,7 @@ test('catalogue cards expose native private-mode links and clear filters',async(
 test('large catalogues render a bounded batch and search all titles',async({page})=>{
   const saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:Array.from({length:125},(_,i)=>({kind:'anime',id:'batch-'+i,title:'Fictional '+String(i).padStart(3,'0'),aliases:[],genres:[],synopsis:'',seasons:[]})),progress:[],seasonAnnotations:[],collections:[]};
   await page.route('**/api/library',route=>route.fulfill({json:saved}));
-  await page.goto('/?private=1');
+  await page.goto('/all-anime?private=1');
   await expect(page.locator('.series-card')).toHaveCount(60);
   await expect(page.getByText('60 of 125 shown')).toBeVisible();
   await page.getByRole('button',{name:'Show more anime (65 remaining)'}).click();
@@ -441,7 +441,7 @@ test('offline edits stay in the open tab and save on reconnect',async({page})=>{
     }
     await route.fulfill({json:saved});
   });
-  await page.goto('/?private=1');
+  await page.goto('/all-anime?private=1');
   await page.getByRole('link',{name:/Fictional offline entry/}).click();
   await page.context().setOffline(true);
   await expect(page.getByText('Offline. Keep this tab open to retain unsaved edits.')).toBeVisible();
@@ -470,7 +470,7 @@ test('a late visibility refresh cannot replace a newer unsaved journal edit',asy
     if(hold){started=true;await gate;await route.fulfill({json:{...initial,revision:2}});return;}
     await route.fulfill({json:initial});
   });
-  await page.goto('/?private=1');
+  await page.goto('/all-anime?private=1');
   await page.getByRole('link',{name:/Fictional refresh entry/}).click();
   await expect(page.getByRole('heading',{name:'Fictional refresh entry',exact:true})).toBeFocused();
   hold=true;
@@ -489,6 +489,8 @@ test('root opens the private journal directly and canonicalises legacy bookmarks
   await page.route('**/api/auth/login',route=>{logins++;return route.abort();});
   await page.route('**/api/library',route=>route.fulfill({json:fixture}));
   await page.goto('/');
+  await expect(page.getByRole('heading',{name:'Where stories come alive.'})).toBeVisible();
+  await page.getByRole('link',{name:'Explore all anime'}).click();
   await expect(page.getByRole('link',{name:/Fictional private root/})).toBeVisible();
   await expect(page.getByText('Synthetic demo')).toHaveCount(0);
   await expect(page.getByRole('link',{name:/Fictional private root/})).toHaveAttribute('href','/#anime=private-root');
@@ -515,7 +517,7 @@ test('signed-out root initiates OAuth once, returns to the requested title and a
   await expect(page.getByText('Signed out.',{exact:true})).toBeVisible();
   expect(logins).toBe(1);
   await page.getByRole('link',{name:'Sign in with Hugging Face'}).click();
-  await expect(page.getByRole('link',{name:/Fictional OAuth title/})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Where stories come alive.'})).toBeVisible();
   expect(logins).toBe(2);
 });
 
@@ -530,4 +532,43 @@ test('failed automatic OAuth returns to a manual sign-in without looping',async(
   await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toBeVisible();
   expect(logins).toBe(1);
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toHaveCount(0);
+});
+
+
+test('private editorial home uses actual journal shelves and opens a dedicated catalogue',async({page})=>{
+  const entry=(id:string,title:string,genres:string[])=>({kind:'anime',id,title,aliases:[],genres,synopsis:'Fictional synopsis',seasons:[]});
+  const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry('one','Watching fictional anime',['Fantasy']),entry('two','Completed fictional anime',['Drama']),entry('three','Planned fictional anime',['Fantasy'])],progress:[{animeId:'one',status:'watching',updatedAt:'2026-01-01',watchedEpisodeIds:[],tags:[],collectionIds:[]},{animeId:'two',status:'completed',updatedAt:'2026-01-01',watchedEpisodeIds:[],tags:[],collectionIds:[],favourite:true}],collections:[],seasonAnnotations:[]};
+  let writes=0;
+  await page.route('**/api/library',route=>{if(route.request().method()!=='GET')writes++;return route.fulfill({json:fixture});});
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:'Where stories come alive.'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Continue your journey'})).toBeVisible();
+  await expect(page.locator('.series-card')).toHaveCount(0);
+  await page.getByRole('link',{name:'Explore all anime'}).click();
+  await expect(page).toHaveURL(/\/all-anime$/);
+  await expect(page.getByRole('heading',{name:'All Anime',exact:true})).toBeVisible();
+  await expect(page.locator('.series-card')).toHaveCount(3);
+  await page.reload();
+  await expect(page.locator('.series-card')).toHaveCount(3);
+  await page.getByRole('link',{name:'Home',exact:true}).click();
+  await page.getByRole('button',{name:'View all 1 watching'}).click();
+  await expect(page.locator('.series-card')).toHaveCount(1);
+  await expect(page.getByRole('link',{name:/Open Watching fictional anime/})).toBeVisible();
+  await page.getByRole('link',{name:'Home',exact:true}).click();
+  await page.getByRole('searchbox').fill('Completed fictional');
+  await expect(page.locator('.series-card')).toHaveCount(1);
+  await page.getByRole('link',{name:/Open Completed fictional anime/}).click();
+  await expect(page.getByRole('heading',{name:'Completed fictional anime',exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.series-card')).toHaveCount(1);
+  expect(writes).toBe(0);
+});
+
+test('empty private journal still offers a route to add and import anime',async({page})=>{
+  await page.route('**/api/library',route=>route.fulfill({json:{schemaVersion:1,mediaKind:'anime',revision:0,entries:[],progress:[],collections:[],seasonAnnotations:[]}}));
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:'Where stories come alive.'})).toBeVisible();
+  await page.getByRole('link',{name:'Explore all anime'}).click();
+  await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toBeVisible();
+  await expect(page.getByText('Your catalogue is empty.',{exact:false})).toBeVisible();
 });

@@ -29,6 +29,9 @@ describe('private journal entry',()=>{
     expect(signedInRoute('?private=1','#anime=other',pending)).toBe('/#anime=other');
     expect(signedInRoute('','',pending)).toBe('/');
     expect(pendingSignIn(s,601001)).toBeUndefined();
+    expect(signedInRoute('','',undefined,'/all-anime')).toBe('/all-anime');
+    rememberSignIn(s,'',1000,'/all-anime');
+    expect(signedInRoute('?auth=complete','',pendingSignIn(s,1001))).toBe('/all-anime');
     clearSignIn(s);expect(pendingSignIn(s,1001)).toBeUndefined();
   });
 });

@@ -315,3 +315,32 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
 .detail-hero .genre-tags button:hover{color:#f6d49e;border-color:#d1aa72}
 @media(max-width:650px){.masthead-compact .topline{gap:8px}.masthead-compact .brand-home{flex:1 1 auto}.masthead-compact .demo-pill{margin:0;padding:5px 9px;font-size:11px}.masthead-compact .compact-wordmark{font-size:1.1rem}.detail-workspace .journal-toolbar{gap:6px}.detail-workspace .journal-toolbar button,.detail-workspace .library-actions summary{font-size:.76rem;padding:7px 9px}}
 @media(prefers-reduced-motion:reduce){.brand-home,.detail-hero .genre-tags button{transition:none}}
+
+/* Compact full-width shell follows the Novel Library navigation hierarchy. */
+.private-shell{max-width:none;padding:clamp(13px,2.5vw,42px) clamp(13px,3vw,54px)}
+.private-shell .private-topbar{padding:13px 17px;background:#172536;border-radius:8px;border-color:#43566b;overflow:visible}
+.private-shell .topline{gap:14px;flex-wrap:wrap}
+.private-shell .brand-home{flex:0 0 auto;gap:10px}
+.private-shell .brand-symbol{width:38px;height:38px}
+.private-shell .compact-wordmark{display:flex;flex-direction:column;gap:4px;color:#f4efe7}
+.private-shell .compact-wordmark strong{font:700 17px/1 Georgia,serif;letter-spacing:.14em}
+.private-shell .compact-wordmark small{font:700 9px/1.2 "Segoe UI",sans-serif;letter-spacing:.17em;color:#c1cbd8}
+.private-shell .demo-pill{margin-left:0;border-color:#53637b;flex:0 1 auto}
+.global-anime-search{display:flex;align-items:center;margin-left:auto;width:clamp(180px,24vw,340px);min-width:0}
+.global-anime-search input{width:100%;min-width:0;height:42px;border:1px solid #53637b;background:#101d2d;border-radius:7px;padding:8px 13px;color:#f4efe7;font:inherit;font-size:13px}
+.global-anime-search .search-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.private-shell .journal-navigation{border-block:1px solid #43566b;background:#142131;margin:10px 0 12px;gap:2px;flex-wrap:wrap;align-items:stretch;padding:0 8px}
+.private-shell .journal-navigation button,.private-shell .shelf-nav-link{display:inline-flex;align-items:center;gap:6px;min-height:49px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#c1cbd8;font-size:13px;font-weight:600;text-decoration:none;padding:10px 11px;white-space:nowrap}
+.private-shell .journal-navigation button[aria-pressed=true],.private-shell .shelf-nav-link.active{border-bottom-color:#e7be81;color:#f4efe7;background:transparent}
+.private-shell .journal-navigation button:hover,.private-shell .shelf-nav-link:hover{color:#f4efe7}
+.private-shell .journal-navigation small{color:#c1cbd8;font-size:11px}
+.private-shell .journal-toolbar{gap:8px}
+.private-shell .journal-toolbar button{min-height:38px;font-size:12px}
+.private-shell .catalogue .section-heading h2{font:500 clamp(27px,3vw,40px)/1.15 Georgia,serif}
+.private-shell .workspace{margin-top:24px}
+.private-shell .cards-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,162px),1fr));gap:clamp(10px,1.25vw,18px)}
+.private-shell .cards-grid .series-card{border-radius:6px}
+.private-shell .cards-grid .series-copy{padding:11px}
+.private-shell .cards-grid .series-title{font-size:15px}
+.private-shell .workspace[hidden],.private-shell .journal-dashboard[hidden],.private-shell .background-tools[hidden]{display:none}
+@media(max-width:750px){.private-shell .private-topbar{padding:11px 12px}.private-shell .topline{gap:9px}.private-shell .demo-pill{margin-left:auto;flex:0 1 auto;font-size:11px}.private-shell .demo-pill>span:nth-child(2){display:none}.global-anime-search{width:100%;margin:0}.private-shell .journal-navigation{flex-wrap:wrap;padding:0 4px}.private-shell .journal-navigation button,.private-shell .shelf-nav-link{min-height:42px;padding:7px;font-size:11px}.private-shell .journal-navigation small{font-size:10px}.private-shell .cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

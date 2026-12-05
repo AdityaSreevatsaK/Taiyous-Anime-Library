@@ -4,7 +4,7 @@ A standalone React + TypeScript personal anime journal, with franchise-based sea
 
 ## Using the library
 
-Open the [Anime Library](https://taiyous-anime-library.pages.dev/). An existing owner session opens the journal immediately; otherwise the app starts Hugging Face sign-in. Browse posters in batches of 60, switch to List, or open a title directly in its information view. The address retains the selected title through refresh and browser Back/Forward while signed in. Ratings and viewing status are immediately accessible; personal notes and metadata management expand on demand. Changes save automatically to D1 after a short pause. Save library writes immediately. There is no public catalogue or demo in production. Old private links still open the same journal.
+Open the [Anime Library](https://taiyous-anime-library.pages.dev/). An existing owner session opens the editorial Home immediately; otherwise the app starts Hugging Face sign-in. Browse featured covers, watching titles, shelf counts and collections, then open All Anime at `/all-anime` for the complete catalogue. Browse posters in batches of 60, switch to List, or open a title directly in its information view. The address retains the selected title through refresh and browser Back/Forward while signed in. Ratings and viewing status are immediately accessible; personal notes and metadata management expand on demand. Changes save automatically to D1 after a short pause. Save library writes immediately. There is no public catalogue or demo in production. Old private links still open the same journal.
 
 Import the personal workbook through Import / restore. Preview every worksheet, resolve conflicting duplicate values and import. Backups retain the journal and its stable identities.
 
