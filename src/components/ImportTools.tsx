@@ -60,7 +60,7 @@ export function ImportTools({snapshot,localMode,onApply}:{snapshot:LibrarySnapsh
   const valid=preview.filter(r=>!r.errors.length&&!r.duplicate&&!excluded.includes(r.row));
   return <section className="import-panel" aria-label="Import and restore">
     <h2>Import your list</h2>
-    <p>{localMode?'Import Excel (.xlsx) or CSV. Personal workbooks with Name, Rewatch Value, Ending, Personal Opinion, Koi Content and Status are detected automatically and all worksheets are combined. Other workbooks use column mapping. Files are parsed on this device.':'Try a fictional list. Real file import is disabled in the public demo.'}</p>
+    <p>{localMode?'Import Excel (.xlsx) or CSV. Personal workbooks with Name, Rewatch Value, Ending, Personal Opinion, Koi Content and Status are detected automatically and all worksheets are combined. Other workbooks use column mapping. Files are parsed on this device.':'Try a fictional list. Real file import is disabled in development fixtures.'}</p>
     <button onClick={sample}>Load sample CSV</button>
     {localMode&&<div className="journal-form"><label>Excel or CSV file<input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f,f.name.toLowerCase().endsWith('.xlsx')?'xlsx':'csv');}}/></label>
       <label>Restore JSON backup<input type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f,'json');}}/></label></div>}

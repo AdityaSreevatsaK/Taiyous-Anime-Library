@@ -36,7 +36,7 @@ let origin,assetEvidence,authStatus,lastError;
 for(let i=0;i<18;i++){
   try{
     origin=await previewOrigin();
-    const response=await request(origin+'/?private=1');
+    const response=await request(origin+'/');
     assert.equal(response.status,200,'Pages app shell');
     assert.match(response.headers.get('content-security-policy')??'',/frame-ancestors 'none'/,'App CSP');
     assert.equal(response.headers.get('x-content-type-options'),'nosniff','App content type protection');
@@ -69,7 +69,31 @@ if(lastError)throw lastError;
 const evidence={origin,commit:event.pull_request?.head.sha??process.env.GITHUB_SHA,htmlSha256:hash(html),assets:assetEvidence,authStatus,viewports:[],privateFixture:true};
 const browser=await chromium.launch();
 try{
-  // The public fictional demo and mocked private journal share the actual deployed JS/CSS.
+  // Production entry must always use the private API, regardless of old query flags.
+  const signedOut=await browser.newContext({serviceWorkers:'block'});
+  try {
+    let attempts=0;
+    await signedOut.route('**/*',async route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.origin!==origin||req.method()!=='GET')return route.abort();
+      if(url.pathname==='/api/library')return route.fulfill({status:401,json:{error:'Sign-in required'}});
+      if(url.pathname==='/api/auth/login'){attempts++;return route.fulfill({status:303,headers:{Location:'/?auth=signed-out'}});}
+      if(url.pathname.startsWith('/api/'))return route.abort();
+      return route.continue();
+    });
+    const page=await signedOut.newPage();
+    await page.goto(origin+'/');
+    await page.getByText('Signed out.',{exact:true}).waitFor();
+    assert.equal(attempts,1,'Root must initiate sign-in once');
+    for(const query of ['?demo=1','?local=1','?private=0','?private=1']){
+      await page.goto(origin+'/'+query);
+      await page.getByRole('link',{name:'Sign in with Hugging Face'}).waitFor();
+      assert.equal(await page.locator('.series-card').count(),0,'Production query must not expose demo or local data');
+    }
+    assert.equal(attempts,1,'Pending sign-in must not loop');
+    evidence.privateOnlyEntry=true;
+  }finally{await signedOut.close();}
+  // Mocked private journal uses the actual deployed JS/CSS.
   const widths=[320,390,768,960,1280,1860];
   for(const width of widths){
     const context=await browser.newContext({viewport:{width,height:1000},serviceWorkers:'block'});
@@ -85,7 +109,7 @@ try{
         return route.continue();
       });
       const page=await context.newPage();
-      await page.goto(origin+'/?private=1',{waitUntil:'networkidle'});
+      await page.goto(origin+'/',{waitUntil:'networkidle'});
       await page.getByRole('heading',{name:'Browse your catalogue'}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Catalogue overflow at '+width);
       await page.locator('.cover-image').first().waitFor();

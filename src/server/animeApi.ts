@@ -111,7 +111,7 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
       const token=randomToken();
       const saved=await db.prepare('INSERT INTO anime_sessions (token_hash, owner_subject, expires_at) VALUES (?, ?, ?)').bind(await hash(token),env.HF_OWNER_SUBJECT,now+SESSION_SECONDS).run();
       if(!saved.success||saved.meta.changes!==1)throw new Error('Session creation failed');
-      return redirect(env.ANIME_APP_ORIGIN+'/?private=1',[cookie(FLOW,'',0),cookie(SESSION,token,SESSION_SECONDS)]);
+      return redirect(env.ANIME_APP_ORIGIN+'/?auth=complete',[cookie(FLOW,'',0),cookie(SESSION,token,SESSION_SECONDS)]);
     }
     if(path==='/api/auth/logout'&&method==='POST'){
       const token=readCookie(request,SESSION);

@@ -18,12 +18,26 @@ import { CollectionManager, SeasonEditor } from './components/JournalTools';
 import { setFavourite, libraryStats } from './domain/journalTools';
 import { CoverImage } from './components/CoverImage';
 import { animeRoute, readAnimeRoute } from './domain/animeRoutes';
+import {journalMode,pendingSignIn,rememberSignIn,clearSignIn,autoSignInAllowed,signedInRoute} from './domain/journalEntry';
 import './styles.css';
 
 const statuses: AnimeWatchStatus[] = ['planned', 'watching', 'paused', 'completed', 'dropped'];
-const localAllowed = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-const cloudMode = new URLSearchParams(window.location.search).get('private') === '1';
-const localMode = !cloudMode && localAllowed && new URLSearchParams(window.location.search).get('local') === '1';
+const mode=journalMode(window.location.hostname,window.location.search,import.meta.env.DEV);
+const cloudMode=mode==='cloud';
+const localMode=mode==='local';
+function startSignIn(automatic=false){
+  // If browser storage is blocked, retain the manual sign-in link instead of risking a redirect loop.
+  let remembered=false;
+  try {remembered=rememberSignIn(window.sessionStorage,window.location.hash);}catch{/* storage unavailable */}
+  if(!automatic||remembered)window.location.assign('/api/auth/login');
+}
+function restoreSignedInRoute(){
+  let attempt:ReturnType<typeof pendingSignIn>;
+  try{attempt=pendingSignIn(window.sessionStorage);clearSignIn(window.sessionStorage);}catch{/* storage unavailable */}
+  const target=signedInRoute(window.location.search,window.location.hash,attempt);
+  window.history.replaceState(null,'',target);
+  return readAnimeRoute(window.location.hash);
+}
 const persistentMode = localMode || cloudMode;
 const repository = cloudMode ? new CloudLibraryRepository() : new IndexedDbLibraryRepository();
 const newId = () => crypto.randomUUID();
@@ -89,9 +103,17 @@ export default function App() {
     let active = true;
     repository.load().then(s => {
       if (!active) return;
+      if(cloudMode)setSelectedId(restoreSignedInRoute());
       setSnapshot(s);
       setLoaded(true);
-    }).catch(e => { if (active) { setNeedsLogin(e instanceof SignInRequired); setError(e instanceof Error ? e.message : 'Library could not be loaded. Existing data has not been overwritten.'); } });
+    }).catch(e => {
+      if(!active)return;
+      setNeedsLogin(e instanceof SignInRequired);
+      setError(e instanceof Error ? e.message : 'Library could not be loaded. Existing data has not been overwritten.');
+      if(cloudMode&&e instanceof SignInRequired){
+        try {if(autoSignInAllowed(window.location.search,Boolean(pendingSignIn(window.sessionStorage))))startSignIn(true);}catch{/* manual sign-in remains available */}
+      }
+    });
     return () => { active = false; };
   }, []);
   useEffect(()=>{
@@ -172,7 +194,7 @@ export default function App() {
   async function logout() {
     if (!cloudMode || lock.current || (dirty && !window.confirm('Discard unsaved edits and sign out?'))) return;
     lock.current=true;mutationEpoch.current++;setBusy(true);
-    try { await signOut(); setSnapshot(emptyLibrary());setDirty(false);window.location.replace('/'); }
+    try { await signOut(); setSnapshot(emptyLibrary());setDirty(false);try{clearSignIn(window.sessionStorage);}catch{/* unavailable */}window.location.replace('/?auth=signed-out'); }
     catch(e){setError(e instanceof Error?e.message:'Sign-out failed');}
     finally{lock.current=false;setBusy(false);}
   }
@@ -237,7 +259,7 @@ export default function App() {
   function closeDetail(){navigateTo('');}
   function choose(entry:AnimeEntry){navigateTo(entry.id);setTagDraft(progressFor(progress,entry).tags.join(', '));}
 
-  if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{error || 'Opening journal…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login">Sign in with Hugging Face</a>}{error&&!needsLogin&&<button className="primary-action" onClick={()=>window.location.reload()}>Try again</button>}<p><a href="/">Return to synthetic demo</a></p></header></main>;
+  if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{needsLogin&&new URLSearchParams(window.location.search).get('auth')==='signed-out'?'Signed out.':error || 'Opening your private library…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();startSignIn();}}}>Sign in with Hugging Face</a>}{error&&!needsLogin&&<button className="primary-action" onClick={()=>window.location.reload()}>Try again</button>}</header></main>;
   const metrics=libraryStats(snapshot);
   const {completed,watching,watchedTotal}=metrics;
   const cloudStatus=needsLogin?'Sign-in required':!online?'Offline':saveConflict?'Conflict':error?'Needs attention':busy||enriching?'Saving':dirty?'Unsaved':'Connected';
@@ -254,7 +276,7 @@ export default function App() {
         <span className="demo-pill">{cloudMode?<><span className={'connection-dot'+(cloudStatus==='Connected'?' connected':'')} aria-hidden="true"/><span>Private owner journal</span><span className="cloud-state">{cloudStatus}</span></>:localMode ? 'Local journal · not signed in' : 'Synthetic demo'}</span>
       </div>
       <div className="headline"><h1>Taiyou’s <em>Anime Library</em></h1></div>
-      {!persistentMode && <p className="demo-access">Fictional collection · Changes reset on refresh. <a href="?private=1">Open private journal</a>{localAllowed && <> · <a href="?local=1">Open local journal</a></>}</p>}
+      {!persistentMode && <p className="demo-access">Development fixtures · Changes reset on refresh. <a href="/">Open private journal</a> · <a href="?local=1">Open local journal</a></p>}
       {!online && <p className="notice" role="status">{cloudMode?'Offline. Keep this tab open to retain unsaved edits.':'Offline'}</p>}
     </header>
 
@@ -281,7 +303,7 @@ export default function App() {
           <span role="status">{busy?'Saving…':dirty?'Unsaved changes':message||(cloudMode?'':'No unsaved changes')}</span>{cloudMode&&<button onClick={()=>void logout()}>Sign out</button>}</>}
       </div>
       {error && <p className="journal-error" role="alert">{error}</p>}
-      {persistentMode&&(saveConflict||needsLogin)&&<div className="import-panel"><h3>Recover unsaved changes</h3><p>Your draft has not been discarded. Export it before reloading or signing in again.</p><div className="journal-toolbar"><button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(String(e));}}}>Export unsaved draft</button><button onClick={()=>void reloadSaved()}>Reload saved library</button>{cloudMode&&needsLogin&&<button onClick={()=>{if(window.confirm('Have you exported any unsaved edits? Signing in leaves this page.'))window.location.assign('/api/auth/login');}}>Sign in again</button>}</div></div>}
+      {persistentMode&&(saveConflict||needsLogin)&&<div className="import-panel"><h3>Recover unsaved changes</h3><p>Your draft has not been discarded. Export it before reloading or signing in again.</p><div className="journal-toolbar"><button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(String(e));}}}>Export unsaved draft</button><button onClick={()=>void reloadSaved()}>Reload saved library</button>{cloudMode&&needsLogin&&<button onClick={()=>{if(window.confirm('Have you exported any unsaved edits? Signing in leaves this page.'))startSignIn();}}>Sign in again</button>}</div></div>}
       {showAdd && <form className="journal-form" onSubmit={e=>{
         e.preventDefault(); const data=new FormData(e.currentTarget);
         try {

@@ -4,9 +4,8 @@ The Anime Library is independent of the Novel, Manga, Movies & TV and Hub applic
 
 ## Current runtime
 
-- Public `/`: synthetic in-memory demonstration, no personal data or private network requests.
-- Private `/?private=1`: owner-authenticated Hugging Face OAuth via same-origin Cloudflare Pages Functions. The canonical versioned journal is stored in its dedicated D1 database. Cookies are secure, HttpOnly and origin-scoped. See [private setup](PRIVATE_SETUP.md).
-- Local `/?local=1`: independent IndexedDB journal, available only on localhost.
+- `/`: the sole production entry, owner-authenticated Hugging Face OAuth via same-origin Cloudflare Pages Functions. The canonical versioned journal is stored in its dedicated D1 database. Cookies are secure, HttpOnly and origin-scoped. See [private setup](PRIVATE_SETUP.md).
+- Local `/?local=1` and synthetic `/?demo=1`: independent development fixtures available only on the localhost development server, never in production.
 - Catalogue: React/TypeScript, native opaque fragment links, bounded card batches, full-catalogue search, progressive detail disclosure and explicit watching/episode semantics. Private state is loaded only after authorised API access; catalogue IDs in URL fragments are not sent to the server.
 - Persistence: guarded revision writes, autosave and explicit manual save. A visibility refresh only replaces a clean journal; conflicts preserve unsaved drafts for export or explicit reload. Private offline edits remain in the open tab, not a durable offline cache.
 - Metadata: pinned compact reference scores, on-demand full reference, allowlisted TVmaze covers and source attribution. The scheduled GitHub workflow updates only missing approved metadata via revision-guarded checkpoints. See [ADR-010](adr/010-catalogue-enrichment.md).
