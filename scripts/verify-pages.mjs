@@ -1,0 +1,98 @@
+// Read-only deployed asset and browser evidence. No private credentials or writes.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {chromium} from '@playwright/test';
+import {entries,initialProgress,collections} from '../src/data/catalogue.ts';
+
+const fixtureImages=new Map(entries.slice(0,2).map((_,i)=>['https://static.tvmaze.com/uploads/images/fictional-'+i+'.webp',readFileSync('public/art/landscape-'+i+'.webp')]));
+const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:entries.map((entry,i)=>({...entry,artwork:i<2?{url:[...fixtureImages.keys()][i],source:'Fictional fixture',licence:'Synthetic test art',attribution:'Local test fixture'}:undefined,metadataSources:i===0?[{provider:'tvmaze',externalId:1,retrievedAt:'2026-01-01',communityRating:8.5,listedEpisodeCount:7}]:undefined})),progress:initialProgress,collections,seasonAnnotations:[]};
+
+const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+const production='https://taiyous-anime-library.pages.dev';
+const output='release-evidence/pages';
+mkdirSync(output,{recursive:true});
+const html=readFileSync('dist/index.html','utf8');
+const assets=[...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map(m=>m[1]))];
+assert.ok(assets.some(a=>a.endsWith('.js'))&&assets.some(a=>a.endsWith('.css')),'Expected hashed build assets');
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+const request=(url,opts={})=>fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000),...opts});
+async function previewOrigin(){
+  if(!event.pull_request)return production;
+  const pr=event.pull_request;
+  assert.equal(pr.head.repo.full_name,process.env.GITHUB_REPOSITORY);
+  const response=await request('https://api.github.com/repos/'+process.env.GITHUB_REPOSITORY+'/issues/'+pr.number+'/comments?per_page=100',{
+    headers:{Authorization:'Bearer '+process.env.GITHUB_TOKEN,Accept:'application/vnd.github+json'}
+  });
+  assert.equal(response.status,200,'Cannot read PR preview metadata');
+  const comments=await response.json();
+  const match=comments.filter(c=>c.user?.login==='cloudflare-workers-and-pages[bot]'&&c.body?.includes('<code>'+pr.head.sha.slice(0,7)+'</code>')&&c.body?.includes('Deploy successful!')).at(-1);
+  const url=match?.body.match(/https:\/\/[a-z0-9-]+\.taiyous-anime-library\.pages\.dev/);
+  if(!url)throw new Error('Exact commit preview not ready');
+  return url[0];
+}
+let origin,assetEvidence,authStatus,lastError;
+for(let i=0;i<18;i++){
+  try{
+    origin=await previewOrigin();
+    const response=await request(origin+'/?private=1');
+    assert.equal(response.status,200,'Pages app shell');
+    assert.equal(hash(await response.text()),hash(html),'Pages HTML differs from local build');
+    assetEvidence=[];
+    for(const asset of assets){
+      const remote=await request(origin+asset);
+      assert.equal(remote.status,200,'Pages asset unavailable');
+      const bytes=Buffer.from(await remote.arrayBuffer()),expected=readFileSync('dist'+asset);
+      assert.equal(hash(bytes),hash(expected),'Pages asset differs: '+asset);
+      assetEvidence.push({asset,sha256:hash(bytes),bytes:bytes.length});
+    }
+    const auth=await request(origin+'/api/library');
+    authStatus=auth.status;
+    assert.ok(event.pull_request?[401,503].includes(authStatus):authStatus===401,'Signed-out API must reject access');
+    lastError=undefined;break;
+  }catch(error){lastError=error;if(i<17)await sleep(10000);}
+}
+if(lastError)throw lastError;
+const evidence={origin,commit:event.pull_request?.head.sha??process.env.GITHUB_SHA,htmlSha256:hash(html),assets:assetEvidence,authStatus,viewports:[],privateFixture:true};
+const browser=await chromium.launch();
+try{
+  // The public fictional demo and mocked private journal share the actual deployed JS/CSS.
+  const widths=[320,390,768,960,1280,1860];
+  for(const width of widths){
+    const context=await browser.newContext({viewport:{width,height:1000},serviceWorkers:'block'});
+    try{
+      await context.route('**/*',async route=>{
+        const req=route.request();
+        if(req.method()!=='GET')return route.abort();
+        if(fixtureImages.has(req.url()))return route.fulfill({contentType:'image/webp',body:fixtureImages.get(req.url())});
+        if(!req.url().startsWith(origin+'/'))return route.abort();
+        const path=new URL(req.url()).pathname;
+        if(path==='/api/library')return route.fulfill({json:fixture});
+        if(path.startsWith('/api/'))return route.abort();
+        return route.continue();
+      });
+      const page=await context.newPage();
+      await page.goto(origin+'/?private=1',{waitUntil:'networkidle'});
+      await page.getByRole('heading',{name:'Browse your catalogue'}).waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Catalogue overflow at '+width);
+      await page.locator('.cover-image').first().waitFor();
+      await page.evaluate(()=>Promise.all([...document.images].filter(i=>i.loading!=='lazy'||i.getBoundingClientRect().top<innerHeight).map(i=>i.decode().catch(()=>{}))));
+      assert.ok(await page.locator('.cover-image').first().evaluate(i=>i.naturalWidth>0),'Fixture cover did not load');
+      await page.screenshot({path:output+'/catalogue-'+width+'.png',animations:'disabled'});
+      await page.getByRole('link',{name:/The Azure Archive/}).click();
+      await page.getByRole('heading',{name:'The Azure Archive',exact:true}).waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Detail overflow at '+width);
+      await page.locator('.detail-cover').evaluate(i=>i.decode());
+      assert.ok(await page.locator('.detail-cover').evaluate(i=>i.naturalWidth>0),'Detail artwork did not load');
+      await page.screenshot({path:output+'/detail-'+width+'.png',animations:'disabled'});
+      await page.reload();
+      await page.getByRole('heading',{name:'The Azure Archive',exact:true}).waitFor();
+      await page.getByRole('button',{name:'Back to catalogue'}).click();
+      await page.getByRole('heading',{name:'Browse your catalogue'}).waitFor();
+      evidence.viewports.push(width);
+    }finally{await context.close();}
+  }
+}finally{await browser.close();}
+writeFileSync(output+'/verification.json',JSON.stringify(evidence,null,2)+'\n');
+console.log('PAGES_VERIFIED '+JSON.stringify(evidence));

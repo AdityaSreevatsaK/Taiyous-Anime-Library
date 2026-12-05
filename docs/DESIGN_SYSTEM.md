@@ -20,3 +20,6 @@ An anime may have alternate titles, OVAs, specials, separate seasons and numberi
 
 ## Performance
 Use responsive images, lazy decoding, bounded preloading and virtualised large lists. Avoid shipping unnecessary media assets in the frontend bundle. Measure improvements instead of guessing. Never introduce client-side code that repeatedly fetches private data on every keystroke or navigation event.
+
+## Editorial catalogue increment (issue #15)
+Use the approved Taiyou dark sun mark from the Novel Library as a locally hosted asset; no sibling runtime dependency. Cards use native links and show at most two primary genres. Failed or missing private covers display an explicit fallback instead of unrelated decorative artwork. The detail hero uses the existing navy/amber palette; keep season identity and provider counts explicitly distinguished. The connection pill reports actual session/edit state, with visible text in addition to colour. No new theme system is introduced without a separately agreed palette.

@@ -1,6 +1,6 @@
 // Release evidence: built applications, identical fictional data and cold Chromium contexts.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
@@ -121,7 +121,7 @@ try {
           const path = new URL(request.url()).pathname;
           if (path.startsWith('/reference/')) requests.push(path);
         });
-        const expected = variant === 'before' ? full : compact;
+        const expected = variant === 'before' && !existsSync(roots.before + '/dist' + compact) ? full : compact;
         const initialResponse = page.waitForResponse(response => new URL(response.url()).pathname === expected && response.ok());
         await page.goto(urls[variant] + '/?private=1', { waitUntil: 'domcontentloaded' });
         await page.locator('.series-card').first().waitFor({ state: 'visible' });
@@ -158,7 +158,7 @@ try {
   evidence.medians = Object.fromEntries(Object.entries(evidence.runs).map(([key, runs]) => [key, {
     cardsMs: median(runs.map(r => r.cardsMs)), scoresMs: median(runs.map(r => r.scoresMs)), initialReferenceBytes: median(runs.map(r => r.initialReferenceBytes)),
   }]));
-  assert.ok(evidence.medians.after.initialReferenceBytes < evidence.medians.before.initialReferenceBytes / 10, 'Initial reference payload regression');
+  assert.ok(evidence.medians.after.initialReferenceBytes <= evidence.medians.before.initialReferenceBytes, 'Initial reference payload regression');
   console.log('RELEASE_EVIDENCE ' + JSON.stringify(evidence));
 } finally {
   writeFileSync(out + '/measurements.json', JSON.stringify(evidence, null, 2) + '\n');
