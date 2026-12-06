@@ -1,6 +1,10 @@
 # Product roadmap
 
-1. Ship catalogue-first browsing, keyboard access, responsive posters, compact list, dedicated journal detail and guarded automatic saves.
-2. Ship library-wide enrichment with per-title checkpoints, pause/resume, uncertainty review, multilingual reference matching and provider episode guides.
-3. Measure unmatched titles and artwork coverage in owner use. Evaluate a newer licensed anime source before replacing the pinned July 2026 reference. Preserve the historical reference mapping in backups.
-4. Evaluate encrypted offline recovery and multi-device edit reconciliation separately. The private journal presently retains an offline draft only while its tab stays open.
+Shipped baseline: private-only entry, editorial Home, full catalogue, bookmarkable shelves/detail views, guarded saves, versioned import/export, metadata enrichment, season guide and security release. See [release status](RELEASE_STATUS.md); do not reopen shipped work merely because historical documents mention it.
+
+## Remaining work
+1. Complete real owner-device, cross-device and assistive-technology acceptance in issue #15. Address concrete user feedback.
+2. Measure unmatched titles/cover/season coverage in owner use; evaluate lawful alternative anime providers and reference release remapping.
+3. Confirm account-level security settings, edge protection and independent private backup/restore policy. No new access gate or paid service without approved tested rollout.
+4. Evaluate encrypted durable offline recovery and larger snapshot partitioning separately. Preserve current data and compatibility.
+5. Media acquisition/storage/playback and shared backend/identity remain out of scope unless separately approved.

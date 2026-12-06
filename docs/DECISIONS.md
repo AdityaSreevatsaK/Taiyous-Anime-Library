@@ -1,38 +1,28 @@
-# Architecture Decision Records
+# Decision register
 
-## ADR-001: Independent media repositories
-**Status: accepted for scaffolding.** Five repos: Shared Core/hub, existing Novels, Manga, Anime and Movies & TV. Each app owns its data and deployments. The shared hub only provides navigation. This avoids an early shared-backend single point of failure.
+Current decisions, with historical rationale retained in ADR files.
 
-## ADR-002: No copied novel storage/auth implementation
-**Status: accepted.** The live EPUB app is not a universal media backend. Its private HF data schema and same-origin OAuth session are novel-specific. Evaluate storage options separately and record owner approval.
-
-## ADR-003: Domain-specific progress
-**Status: accepted for design, implementation pending.** Watched episode ID set plus explicit series status. Completion must not be inferred solely from most recently watched episode. Cross-media common contracts must not erase these semantics.
-
-## ADR-004: Shared Core adoption is opt-in and versioned
-**Status: accepted.** Shared code starts experimental and private; do not install mutable local imports from other repositories or deploy runtime Shared Core dependencies.
-
-## ADR-005: Never fake shipped functionality
-**Status: accepted.** Unconfigured storage and playback are visibly labelled planned; demo results are explicitly fictional; CI runs without secrets. Cloudflare's **public synthetic demo** may auto-deploy from `master`, but private storage, media and a tagged release still require separate review.
+| Decision | Current status |
+| --- | --- |
+| ADR-001 Independent repositories | Accepted and implemented; hub navigation only |
+| ADR-002 No copied Novel storage/auth backend | Accepted; separate Anime D1 and OAuth client/session |
+| ADR-003 Domain-specific progress | Implemented; explicit stable episode IDs and independent status/season annotations |
+| ADR-004 Opt-in versioned Shared Core adoption | Accepted; no runtime package dependency |
+| ADR-005 Truthful feature and fixture labels | Implemented; public demo retired, development-only fixtures |
+| [ADR-006 Storage/auth alternatives](adr/006-storage-and-auth-options.md) | Historical proposal, selected direction superseded by ADR-008 |
+| [ADR-007 Provider alternatives](adr/007-metadata-and-artwork-provider-options.md) | Historical proposal; selected integration in ADR-009/010 |
+| [ADR-008 Personal tracker](adr/008-personal-tracker-foundation.md) | Accepted foundation, private D1/OAuth/workbook implemented and deployed |
+| [ADR-009 TVmaze enrichment](adr/009-tvmaze-enrichment.md) | Accepted, implemented with later catalogue enrichment refinements |
+| [ADR-010 Catalogue enrichment](adr/010-catalogue-enrichment.md) | Implemented; foreground resumable and background revision-guarded missing metadata |
+| [ADR-011 Private editorial UI and protected releases](adr/011-private-editorial-and-security.md) | Implemented and verified; account measures remain outstanding |
+| [RFC-001 Shared UI](RFC_SHARED_UI_001.md) | Candidate only, not adopted |
 
 ## Open decisions
-- D-01: approved private storage provider, data sizes and cost/retention.
-- D-02: per-app auth now versus explicitly designed central SSO later.
-- D-03: data schema version, backup/restore and offline cache policy.
-- D-04: provider metadata rights, rate limits, attribution and artwork handling.
-- D-05: when to consume a pinned Shared Core release.
-- D-06: first controlled **private** deployment, environment separation and rollback. The public synthetic UI is already hosted by Cloudflare Pages Git integration.
 
-### ADR template
-Create `docs/adr/NNN-title.md` with: Status; Date; Problem; Options and cost; Decision; Rationale; Data/security impact; Compatibility/migration; Rollback; Tests; Owner approval. Never silently re-decide an accepted ADR.
+- Durable encrypted offline recovery, independent backup destination/retention and larger snapshot partitioning.
+- Alternative anime metadata provider, reference release remapping and rights/coverage evaluation.
+- Optional edge access protection rollout and CI compatibility.
+- Shared Core adoption and central identity only if explicitly approved.
+- Media acquisition, storage and playback remain out of scope.
 
-## New proposals (18 November 2026)
-- [ADR-006: private storage and authentication options](adr/006-storage-and-auth-options.md), **proposed**, no approved integration.
-- [ADR-007: lawful metadata providers, rights and attribution](adr/007-metadata-and-artwork-provider-options.md), **proposed**, no approved integration.
-- [RFC-001: potential stateless reusable library UI](RFC_SHARED_UI_001.md), **candidate**, no cross-repo change.
-
-## ADR-003 implementation note
-The synthetic branch implements pure episode-set transitions and explicit status commands. This does not constitute approval of a persisted schema or automatic completion inference.
-
-## ADR-008 (29 November 2026)
-See [personal tracker foundation](adr/008-personal-tracker-foundation.md): owner-approved product scope, Cloudflare D1 canonical storage direction, Hugging Face OAuth preferred identity, optional TVmaze metadata with attribution, local-first development and private-only cloud access. Selected design is implemented in PR #7 but live services, credentials and release are not yet authorised or verified. Earlier ADRs remain historical where superseded.
+New ADRs must document status/date, problem, options, decision, rationale, privacy/data impact, compatibility/migration, rollback, tests and owner approval. Historical texts describe their original milestone; use current contracts and release evidence for today's state.

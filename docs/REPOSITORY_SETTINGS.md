@@ -1,17 +1,18 @@
-# Repository Metadata and Owner Settings
+# Repository metadata and owner settings
 
-**Repository:** https://github.com/AdityaSreevatsaK/Taiyous-Anime-Library  
-**Recommended description:** Private anime catalogue, watchlists, season/episode tracking and personal ratings.  
-**Visibility:** Public (verified on 18 November 2026; no private user data committed).  
-**Default branch:** master.  
-**Topics:** anime, watchlist, typescript, react, personal-library, episode-tracker.  
-**Homepage URL:** https://taiyous-anime-library.pages.dev/ (confirmed live from owner screenshots).
+**Verified 6 December 2026:** public repository, default branch `master`, About description/homepage/topics currently unset at audit start. Public source does not mean public viewing history.
 
-These metadata values are proposed here because the connected GitHub integration cannot edit repository settings/descriptions directly. The owner can paste them in **GitHub → Repository → Settings → General → Description / Website / Topics**.
+Recommended About settings (Settings → General or About gear):
+- Description: Private anime catalogue, watchlists, season and episode tracking, and personal ratings.
+- Website: https://taiyous-anime-library.pages.dev/
+- Topics: anime, watchlist, typescript, react, personal-library, episode-tracker, cloudflare-pages
 
-Recommended protections: require PR before merging when appropriate; require passing typecheck/test/build once CI is green; disable unreviewed force-push and branch deletion; use least-privilege `GITHUB_TOKEN`; keep secret scanning and dependency alerts enabled. Do not disable protections to mask regressions.
+The connected GitHub integration cannot edit these settings directly. Do not change visibility without owner approval.
 
-CI uses a generated lockfile with `npm ci` and lockfile-backed caching. **Cloudflare Pages Git integration automatically deploys pushes to `master`**, separately from Actions checks. Require passing CI before merges and do not configure private data or paid API tokens. No tagged production release until owner acceptance.
+## Production branch protection
 
-## Owner settings required for hardened production
-The 6 December 2026 audit confirmed `master` unprotected and no rulesets. Connected GitHub integration cannot change these admin settings. In Settings → Branches (or Rules → Rulesets), require pull requests and the `quality` check from GitHub Actions plus Cloudflare Pages where supported, require up-to-date branches, block force pushes/deletions and apply to administrators. For the sole owner, do not require an unavailable second reviewer; if a trusted independent reviewer becomes available, require one. Enable secret scanning/push protection and Dependabot alerts, require MFA on GitHub/Hugging Face/Cloudflare, and remove unused collaborators/apps. In Cloudflare restrict preview bindings, review D1 token permission/resource scope, verify Time Travel retention and configure edge request protection (Access requires tested OAuth and CI integration). Do not change these settings via a self-escalating workflow or give CI administrative credentials.
+Owner created the protection rule. The GitHub branch API confirms `master` protected, `quality` (GitHub Actions) and `Cloudflare Pages` required, enforcement everyone. The full protection endpoint returned HTTP 403. Recommended additional options (not independently verified): require PRs and up-to-date branches, conversation resolution, linear history, no bypass, no force push/deletion; no mandatory second reviewer for sole maintainer. Do not require `enrich` because it does not run for every PR. Never disable protections to get a release through.
+
+## Remaining owner-only controls
+
+Enable/verify MFA, secret scanning/push protection, Dependabot alerts, least-privilege collaborators/apps and Cloudflare D1 token scope, isolate preview bindings, confirm Time Travel retention and independent private backups. Edge rate limiting and Cloudflare Access need a tested rollout, including OAuth and CI compatibility. No administrative credentials in CI; no self-escalating workflow. See [security](SECURITY.md).

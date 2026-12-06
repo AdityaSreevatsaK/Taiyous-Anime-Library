@@ -1,10 +1,10 @@
 # Integration with Taiyou's Shared Core and Other Libraries
 
 ## Contract: independence first
-Every app must start, browse locally and display a meaningful empty/error state without Shared Core online. A parent hub navigation link is not an internal service dependency. The parent hub initially lives in `Taiyous-Shared-Core/apps/hub`. Taiyous-Anime-Library remains a distinct deployment with its own permissions and data model.
+Each app must start and display a meaningful empty/error state without Shared Core online. A parent hub navigation link is not an internal service dependency. The parent hub initially lives in `Taiyous-Shared-Core/apps/hub`. Taiyous-Anime-Library remains a distinct deployment with its own permissions and data model.
 
 ## Current (implemented) integration
-**None.** This scaffold imports no packages from Shared Core, contacts no Novel Library endpoints, and assumes no shared auth. Its optional `VITE_HUB_URL` is reserved for a later approved public navigation URL. No fake link should be rendered until configured and verified.
+No shared runtime dependency. The deployed journal imports no Shared Core packages, contacts no Novel Library endpoints and uses independent same-origin authentication. The hub can link to the canonical root; it does not proxy private content. Locally hosted shared branding does not imply runtime coupling.
 
 ## Planned integration points
 1. `@taiyou/contracts`: experimental namespaced media identity and personal rating semantics. Requires version stability, compile-time type checks AND runtime schema validation before use.
@@ -21,7 +21,7 @@ Cloudflare Pages apps on different origins cannot share same-origin HttpOnly coo
 
 ## Metadata and file ownership
 Persist only lawful catalogue metadata and personal viewing records. Provider IDs, artwork licences and attribution need an explicit source/provenance policy.
-A shared hub must never proxy protected media without appropriate server-side permission controls. No streaming or download claims until legally authorised providers, rights and terms are reviewed. Metadata-provider APIs require separate approval and configuration.
+A shared hub must never proxy protected media without appropriate server-side permission controls. No streaming or download claims until legally authorised providers, rights and terms are reviewed. Current TVmaze and pinned reference integration is documented in ADR-009/010; new providers require separate approval and rights review.
 
 ## Compatibility checklist
 Before adopting a Shared Core version: run app tests offline and online, verify exports and CSS isolation, confirm keyboard/mobile accessibility, inspect transitive dependencies and bundle size, verify the hub can be offline, and stage a rollback. Update this file with exact versions and links.

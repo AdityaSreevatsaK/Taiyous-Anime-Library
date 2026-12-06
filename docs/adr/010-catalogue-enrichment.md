@@ -1,5 +1,8 @@
 # Catalogue browsing and resumable enrichment
 
+> Accepted decision with historical foreground details. Current background schedule and scope are in operations; current season guide and UI in design system.
+
+
 A full-width poster grid is the default. The compact list and detail view share the same entries. Journal changes use debounced revision-guarded saves. Conflicts preserve the draft and expose the existing recovery controls.
 
 The owner initiates a foreground run in the private journal. Each completed item is checkpointed to D1, including uncertain matches. Resume computes the remaining work from saved entries. Pausing can finish an already submitted save. A stale revision stops the run. Never persist private titles or job state to local storage in cloud mode.
