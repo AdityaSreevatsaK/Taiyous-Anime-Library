@@ -74,12 +74,17 @@ while(Date.now()<deadline){
     assert.ok(event.pull_request?[401,503].includes(authStatus):authStatus===401,'Signed-out API must reject access');
     assert.match(auth.headers.get('cache-control')??'',/no-store/,'Private API must not cache');
     assert.match(auth.headers.get('content-security-policy')??'',/default-src 'none'/,'Private API CSP');
+    assert.equal(auth.headers.get('cross-origin-resource-policy'),'same-origin','Private API resource isolation');
+    assert.match(auth.headers.get('strict-transport-security')??'',/max-age=31536000/,'Private API HSTS');
     // Empty invalid payloads without cookies cannot make a valid data mutation.
     const sameOrigin=await request(origin+'/api/library',{method:'PUT',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'});
     const foreignOrigin=await request(origin+'/api/library',{method:'PUT',headers:{Origin:'https://example.invalid','Content-Type':'application/json'},body:'{}'});
     assert.ok(event.pull_request?[401,503].includes(sameOrigin.status):sameOrigin.status===401,'Unauthenticated write must be rejected');
     assert.ok(event.pull_request?[403,503].includes(foreignOrigin.status):foreignOrigin.status===403,'Cross-origin write must be rejected');
-    writeFileSync(output+'/security.json',JSON.stringify({appHeaders:true,apiNoStore:true,apiCsp:true,signedOutRead:authStatus,signedOutWrite:sameOrigin.status,crossOriginWrite:foreignOrigin.status},null,2)+'\n');
+    // Non-mutating signed-out checks: no OAuth attempt allocation and no valid credentials.
+    const denied=async(path,opts,expected)=>{const res=await request(origin+path,opts);assert.ok(event.pull_request?[expected,503].includes(res.status):res.status===expected,'Unexpected security response '+path);return res.status;};
+    const extra={malformedCallback:await denied('/api/auth/callback',{},400),crossSiteLogin:await denied('/api/auth/login',{headers:{'Sec-Fetch-Site':'cross-site'}},403),invalidCookie:await denied('/api/library',{headers:{Cookie:'__Host-taiyou-anime-session=invalid'}},401),metadataSearch:await denied('/api/metadata/search',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'},401),logoutAll:await denied('/api/auth/logout-all',{method:'POST',headers:{Origin:origin}},401),unknownEndpoint:await denied('/api/unknown',{},404)};
+    writeFileSync(output+'/security.json',JSON.stringify({appHeaders:true,apiNoStore:true,apiCsp:true,signedOutRead:authStatus,signedOutWrite:sameOrigin.status,crossOriginWrite:foreignOrigin.status,...extra},null,2)+'\n');
     lastError=undefined;break;
   }catch(error){
     lastError=error;
