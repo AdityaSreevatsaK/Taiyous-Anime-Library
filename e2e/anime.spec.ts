@@ -40,7 +40,7 @@ test('keyboard selection and single-episode progress never backfills the series'
 test('specials can be toggled independently of regular episodes', async ({ page }) => {
   await page.goto('/?demo=1');
   await page.getByRole('link',{name:/The Azure Archive/}).click();
-  await page.getByText('Specials & OVAs').click();
+  await page.getByRole('region',{name:'Personal episode tracking'}).getByText('Specials & OVAs',{exact:true}).click();
   const ova = page.getByRole('checkbox', { name: /Night at the Lantern Festival/ });
   const regular = page.getByRole('checkbox', { name: /A Map in the Sky/ });
   await expect(ova).toBeChecked();
@@ -654,4 +654,49 @@ test('clearing additional private filters preserves the active watch shelf',asyn
  await page.getByText('Filters and sorting').click();await page.getByLabel('Cover artwork').selectOption('missing');
  await expect(page.getByRole('button',{name:'Clear filters'})).toBeVisible();
  await page.getByRole('button',{name:'Clear filters'}).click();await expect(page).toHaveURL(/\/plan-to-watch$/);await expect(page.getByRole('button',{name:'Clear filters'})).toHaveCount(0);
+});
+
+test('provider-linked series shows season facts separately from personal tracking',async({page})=>{
+ const entry={kind:'anime',id:'series-guide-fixture',title:'Fictional multi-season anime',aliases:[],genres:['Drama'],synopsis:'Fictional series synopsis.',seasons:[],metadataSources:[{provider:'tvmaze',externalId:21,retrievedAt:'2026-01-01',listedEpisodeCount:25,seasonCounts:[{season:2,episodes:12},{season:1,episodes:13}]}]};
+ const progress=[{animeId:entry.id,status:'completed',rating:8,tags:[],collectionIds:[],watchedEpisodeIds:[],updatedAt:'2026-01-01'}];
+ let writes=0;
+ await page.route('**/api/library',route=>{if(route.request().method()!=='GET')writes++;return route.fulfill({json:{schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry],progress,collections:[],seasonAnnotations:[]}});});
+ await page.goto('/anime#anime=series-guide-fixture');
+ const guide=page.getByRole('region',{name:'Series season guide'});
+ await expect(guide).toBeVisible();await expect(guide).toContainText('2 seasons');await expect(guide).toContainText('25 episodes listed');
+ await expect(guide.locator('.season-guide-row').nth(0)).toContainText('13 episodes');await expect(guide.locator('.season-guide-row').nth(1)).toContainText('12 episodes');
+ await expect(page.getByRole('region',{name:'Viewing progress'})).toContainText('Individual episode progress has not been recorded');
+ await expect(page.getByLabel('Watching status')).toHaveValue('completed');await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
+ await expect(page.getByRole('region',{name:'Personal episode tracking'})).toContainText('No individual episodes are tracked yet.');
+ await expect(page.getByRole('heading',{name:'Synopsis',exact:true})).toBeVisible();
+ for(const width of [320,390,768,1280,1860]){await page.setViewportSize({width,height:900});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+ expect(writes).toBe(0);
+});
+test('reviewed season guide corrects grouped spin-offs without changing the raw source',async({page})=>{
+ const entry={kind:'anime',id:'reviewed-guide-fixture',title:'Fictional linked title',aliases:[],genres:[],synopsis:'',seasons:[],metadataSources:[{provider:'tvmaze',externalId:5195,retrievedAt:'2026-01-01',listedEpisodeCount:52,seasonCounts:[1,2,3,4].map(season=>({season,episodes:13}))}]};
+ await page.route('**/api/library',route=>{expect(route.request().method()).toBe('GET');return route.fulfill({json:{schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry],progress:[],collections:[],seasonAnnotations:[]}});});
+ await page.goto('/anime#anime=reviewed-guide-fixture');
+ const guide=page.getByRole('region',{name:'Series season guide'});
+ await expect(guide.locator('.season-guide-row')).toHaveCount(3);
+ await expect(guide).toContainText('40 episodes in the original series');
+ await expect(guide.locator('.season-guide-row').nth(2)).toContainText('14 episodes');
+ await expect(guide).toContainText('separate spin-off');
+ await page.getByText('More anime information',{exact:true}).click();
+ await expect(page.getByText('Raw provider season 4: 13 listed episodes')).toBeVisible();
+});
+
+test('detail header disclosures remain clickable above the artwork hero',async({page})=>{
+ const entry={kind:'anime',id:'menu-layer',title:'Fictional menu layering',aliases:[],genres:[],synopsis:'',seasons:[]};
+ await page.route('**/api/library',route=>route.fulfill({json:{schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry],progress:[],collections:[],seasonAnnotations:[]}}));
+ await page.goto('/anime#anime=menu-layer');
+ await expect(page.getByRole('heading',{name:entry.title,exact:true})).toBeVisible();
+ for(const width of [320,390,768,1280,1860]){
+  await page.setViewportSize({width,height:900});
+  await page.getByRole('button',{name:'Cloud settings, connected'}).click();
+  await page.getByRole('button',{name:'Sign out',exact:true}).click({trial:true});
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Master controls',exact:true}).click();
+  await page.getByRole('button',{name:'Export backup',exact:true}).click({trial:true});
+  await page.keyboard.press('Escape');
+ }
 });

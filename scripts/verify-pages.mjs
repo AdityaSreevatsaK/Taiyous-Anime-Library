@@ -7,7 +7,7 @@ import {chromium} from '@playwright/test';
 import {entries,initialProgress,collections} from '../src/data/catalogue.ts';
 
 const fixtureImages=new Map(entries.slice(0,2).map((_,i)=>['https://static.tvmaze.com/uploads/images/fictional-'+i+'.webp',readFileSync('public/art/landscape-'+i+'.webp')]));
-const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:entries.map((entry,i)=>({...entry,artwork:i<2?{url:[...fixtureImages.keys()][i],source:'Fictional fixture',licence:'Synthetic test art',attribution:'Local test fixture'}:undefined,metadataSources:i===0?[{provider:'tvmaze',externalId:1,retrievedAt:'2026-01-01',communityRating:8.482727272727273,listedEpisodeCount:7}]:undefined})),progress:initialProgress,collections,seasonAnnotations:[]};
+const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:entries.map((entry,i)=>({...entry,artwork:i<2?{url:[...fixtureImages.keys()][i],source:'Fictional fixture',licence:'Synthetic test art',attribution:'Local test fixture'}:undefined,metadataSources:i===0?[{provider:'tvmaze',externalId:1,retrievedAt:'2026-01-01',communityRating:8.482727272727273,listedEpisodeCount:7,seasonCounts:[{season:1,episodes:4},{season:2,episodes:3}]}]:undefined})),progress:initialProgress,collections,seasonAnnotations:[]};
 
 const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
 const production='https://taiyous-anime-library.pages.dev';
@@ -155,7 +155,18 @@ try{
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Detail overflow at '+width);
       await page.locator('.detail-cover').evaluate(i=>i.decode());
       assert.ok(await page.locator('.detail-cover').evaluate(i=>i.naturalWidth>0),'Detail artwork did not load');
-      await page.screenshot({path:output+'/detail-'+width+'.png',animations:'disabled'});
+      const guide=page.getByRole('region',{name:'Series season guide'});
+      await guide.getByText('Season 1',{exact:true}).waitFor();
+      assert.equal(await guide.locator('.season-guide-row').count(),2,'Provider season guide');
+      assert.ok(await guide.getByText('7 episodes listed',{exact:true}).isVisible(),'Provider total visible');
+      assert.ok(await page.getByRole('heading',{name:'Synopsis',exact:true}).isVisible(),'Synopsis panel missing');
+      await page.getByRole('button',{name:'Cloud settings, connected'}).click();
+      await page.getByRole('button',{name:'Sign out',exact:true}).click({trial:true});
+      await page.keyboard.press('Escape');
+      await page.getByRole('button',{name:'Master controls',exact:true}).click();
+      await page.getByRole('button',{name:'Export backup',exact:true}).click({trial:true});
+      await page.keyboard.press('Escape');
+      await page.screenshot({path:output+'/detail-'+width+'.png',animations:'disabled',fullPage:true});
       await page.reload();
       await page.getByRole('heading',{name:'The Azure Archive',exact:true}).waitFor();
       await page.getByRole('button',{name:'Back to catalogue'}).click();
