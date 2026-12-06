@@ -19,12 +19,14 @@ function randomToken(){return base64url(crypto.getRandomValues(new Uint8Array(32
 async function hash(value:string){return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))));}
 function cookie(name:string,value:string,seconds:number){return name+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+seconds;}
 function readCookie(request:Request,name:string):string|undefined{
-  const found=(request.headers.get('Cookie')??'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'='));
+  const raw=request.headers.get('Cookie')??'';
+  if(raw.length>8192)return;
+  const found=raw.split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'='));
   if(found.length!==1)return;
   const value=found[0]!.slice(name.length+1);
   return tokenPattern.test(value)?value:undefined;
 }
-const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"};
+const headers={'Cache-Control':'no-store, private','Cross-Origin-Resource-Policy':'same-origin','Strict-Transport-Security':'max-age=31536000','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"};
 function json(status:number,data:unknown,extra:Record<string,string>={}){return new Response(JSON.stringify(data),{status,headers:{...headers,...extra,'Content-Type':'application/json; charset=utf-8'}});}
 function redirect(location:string,cookies:string[]=[]){
   const h=new Headers({...headers,Location:location});
@@ -50,8 +52,9 @@ async function readBoundedBody(request:Request|Response,max:number){
   const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
   return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
 }
+function isJson(request:Request){return request.headers.get('Content-Type')?.split(';',1)[0]?.trim().toLowerCase()==='application/json';}
 async function consumeBody(request:Request){
-  if(!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))throw new Error('Invalid content type');
+  if(!isJson(request))throw new Error('Invalid content type');
   return readBoundedBody(request,MAX_IMPORT_BYTES);
 }
 async function sessionOwner(request:Request,env:Required<AnimeEnv>,now:number){
@@ -64,6 +67,16 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
   const url=new URL(request.url),path=url.pathname,method=request.method;
   const db=env.ANIME_DB,now=Math.floor(Date.now()/1000),callback=env.ANIME_APP_ORIGIN+'/api/auth/callback';
   if(method!=='GET'&&request.headers.get('Origin')!==env.ANIME_APP_ORIGIN)return json(403,{error:'Origin rejected'});
+  // Reject unknown methods, browser cross-origin requests and malformed callbacks before D1 work.
+  const methods:Record<string,string[]>={'/api/auth/login':['GET'],'/api/auth/callback':['GET'],'/api/auth/logout':['POST'],'/api/auth/logout-all':['POST'],'/api/library':['GET','PUT'],'/api/metadata/search':['POST'],'/api/metadata/detail':['POST']};
+  const allowed=Object.hasOwn(methods,path)?methods[path]:undefined;
+  if(!allowed)return json(404,{error:'Unknown endpoint'});
+  if(!allowed.includes(method))return json(405,{error:'Method not allowed'},{Allow:allowed.join(', ')});
+  const site=request.headers.get('Sec-Fetch-Site');
+  if(path!=='/api/auth/callback'&&(site==='cross-site'||site==='same-site'))return json(403,{error:'Cross-origin request rejected'});
+  const state=url.searchParams.get('state'),code=url.searchParams.get('code');
+  if(path==='/api/auth/callback'&&(!state||!tokenPattern.test(state)||state!==readCookie(request,FLOW)||!code||code.length>4096||url.searchParams.getAll('state').length!==1||url.searchParams.getAll('code').length!==1||url.searchParams.has('error')))return json(400,{error:'Invalid OAuth callback'});
+  if(path==='/api/auth/login'&&url.search)return json(400,{error:'Unexpected login parameters'});
   let stage='request';
   try{
     if((path==='/api/auth/login'||path==='/api/auth/callback')&&method==='GET'){
@@ -86,8 +99,8 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
       return redirect(target.toString(),[cookie(FLOW,state,FLOW_SECONDS)]);
     }
     if(path==='/api/auth/callback'&&method==='GET'){
-      const state=url.searchParams.get('state'),code=url.searchParams.get('code');
-      if(!state||state!==readCookie(request,FLOW)||!code||code.length>4096||url.searchParams.has('error'))return json(400,{error:'Invalid OAuth callback'});
+      // Type narrowing only; state and code were validated before rate limiting.
+      if(!state||!code)return json(400,{error:'Invalid OAuth callback'});
       stage='oauth-consume-attempt';
       const attempt=await db.prepare('DELETE FROM anime_oauth_attempts WHERE state_hash = ? AND expires_at > ? RETURNING verifier').bind(await hash(state),now).first<{verifier:string}>();
       if(!attempt||!tokenPattern.test(attempt.verifier))return json(400,{error:'Expired or reused sign-in attempt'});
@@ -113,17 +126,28 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
       if(!saved.success||saved.meta.changes!==1)throw new Error('Session creation failed');
       return redirect(env.ANIME_APP_ORIGIN+'/?auth=complete',[cookie(FLOW,'',0),cookie(SESSION,token,SESSION_SECONDS)]);
     }
+    if(path==='/api/auth/logout-all'&&method==='POST'){
+      const owner=await sessionOwner(request,env,now);
+      if(!owner)return json(401,{error:'Sign-in required'});
+      stage='revoke-all-sessions';
+      const result=await db.prepare('DELETE FROM anime_sessions WHERE owner_subject = ?').bind(owner).run();
+      if(!result.success)throw new Error('Session revocation failed');
+      const h=new Headers(headers);h.append('Set-Cookie',cookie(SESSION,'',0));h.append('Set-Cookie',cookie(FLOW,'',0));
+      return new Response(null,{status:204,headers:h});
+    }
     if(path==='/api/auth/logout'&&method==='POST'){
       const token=readCookie(request,SESSION);
       if(token){const result=await db.prepare('DELETE FROM anime_sessions WHERE token_hash = ?').bind(await hash(token)).run();if(!result.success)throw new Error('Session revocation failed');}
-      return new Response(null,{status:204,headers:{...headers,'Set-Cookie':cookie(SESSION,'',0)}});
+      const h=new Headers(headers);h.append('Set-Cookie',cookie(SESSION,'',0));h.append('Set-Cookie',cookie(FLOW,'',0));
+      return new Response(null,{status:204,headers:h});
     }
     if((path==='/api/metadata/search'||path==='/api/metadata/detail')&&method==='POST'){
       const owner=await sessionOwner(request,env,now);
       if(!owner)return json(401,{error:'Sign-in required'});
+      if(!isJson(request))return json(400,{error:'Invalid query'});
       let body:{query?:unknown;externalId?:unknown};
       try{body=JSON.parse(await readBoundedBody(request,4096));}catch{return json(400,{error:'Invalid query'});}
-      if(!body||typeof body!=='object'||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json(400,{error:'Invalid query'});
+      if(!body||typeof body!=='object'||Array.isArray(body))return json(400,{error:'Invalid query'});
       const detail=path.endsWith('/detail'),query=body.query,id=body.externalId;
       if(detail?typeof id!=='number'||!Number.isSafeInteger(id)||id<1:typeof query!=='string'||!query.trim()||query.length>200)return json(400,{error:'Invalid query'});
       if(!await consumeRateLimit(db,await rateKey(env.HF_CLIENT_SECRET,'metadata:'+owner),now,12,60))return json(429,{error:'Metadata rate limit; retry later'},{'Retry-After':'60'});
@@ -141,6 +165,7 @@ export async function handleAnimeApi(request:Request,env:AnimeEnv,providerFetch:
       if(!owner)return json(401,{error:'Sign-in required'});
       const repo=new D1LibraryRepository(db,owner);
       if(method==='GET')return new Response(exportLibrary(await repo.load()),{headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
+      if(!isJson(request)||Number(request.headers.get('Content-Length')??0)>MAX_IMPORT_BYTES)return json(400,{error:'Invalid library snapshot'});
       if(!await consumeRateLimit(db,await rateKey(env.HF_CLIENT_SECRET,'save:'+owner),now,30,60))return json(429,{error:'Save rate limit; retry later'},{'Retry-After':'60'});
       let next;
       try{next=importLibrary(await consumeBody(request));}catch{return json(400,{error:'Invalid library snapshot'});}

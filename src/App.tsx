@@ -204,10 +204,11 @@ export default function App() {
     }catch(e){setNeedsLogin(e instanceof SignInRequired);setError(e instanceof Error?e.message:'Reload failed');}
     finally{lock.current=false;setBusy(false);}
   }
-  async function logout() {
+  async function logout(allDevices=false) {
     if (!cloudMode || lock.current || (dirty && !window.confirm('Discard unsaved edits and sign out?'))) return;
+    if(allDevices&&!window.confirm('Sign out of every Anime Library session, including this device?'))return;
     lock.current=true;mutationEpoch.current++;setBusy(true);
-    try { await signOut(); setSnapshot(emptyLibrary());setDirty(false);try{clearSignIn(window.sessionStorage);}catch{/* unavailable */}window.location.replace('/?auth=signed-out'); }
+    try { await signOut(allDevices); setSnapshot(emptyLibrary());setDirty(false);try{clearSignIn(window.sessionStorage);}catch{/* unavailable */}window.location.replace('/?auth=signed-out'); }
     catch(e){setError(e instanceof Error?e.message:'Sign-out failed');}
     finally{lock.current=false;setBusy(false);}
   }
@@ -319,7 +320,7 @@ export default function App() {
           <img className="brand-symbol" src="/branding/sun-dark.webp" width={32} height={32} alt=""/>
           <span className="compact-wordmark" aria-hidden="true"><strong>TAIYOU'S</strong><small>ANIME LIBRARY</small></span>
         </a>
-        {cloudMode?<HeaderMenu className="cloud-menu" label={'Cloud settings, '+cloudStatus.toLowerCase()} trigger={<span className="cloud-symbol"><UiIcon name="cloud"/><span className={'cloud-indicator '+(cloudStatus==='Connected'?'connected':cloudStatus==='Offline'||needsLogin||saveConflict||error?'disconnected':'pending')}/>{cloudStatus!=='Connected'&&<small>{cloudStatus}</small>}</span>}>{close=><><h2>Cloud library settings</h2><p>Connection: <strong>{cloudStatus}</strong></p><p>Signed in to your private journal with Hugging Face.</p><div className="header-menu-actions"><button type="button" disabled={busy||enriching||!dirty||!online} onClick={()=>void save()}>Save library</button><button type="button" disabled={busy||enriching||!online} onClick={()=>{close();void logout();}}>Sign out</button></div></>}</HeaderMenu>:<span className="demo-pill">{localMode?'Local journal · not signed in':'Synthetic demo'}</span>}
+        {cloudMode?<HeaderMenu className="cloud-menu" label={'Cloud settings, '+cloudStatus.toLowerCase()} trigger={<span className="cloud-symbol"><UiIcon name="cloud"/><span className={'cloud-indicator '+(cloudStatus==='Connected'?'connected':cloudStatus==='Offline'||needsLogin||saveConflict||error?'disconnected':'pending')}/>{cloudStatus!=='Connected'&&<small>{cloudStatus}</small>}</span>}>{close=><><h2>Cloud library settings</h2><p>Connection: <strong>{cloudStatus}</strong></p><p>Signed in to your private journal with Hugging Face.</p><div className="header-menu-actions"><button type="button" disabled={busy||enriching||!dirty||!online} onClick={()=>void save()}>Save library</button><button type="button" disabled={busy||enriching||!online} onClick={()=>{close();void logout();}}>Sign out</button><button type="button" disabled={busy||enriching||!online} onClick={()=>{close();void logout(true);}}>Sign out all devices</button></div></>}</HeaderMenu>:<span className="demo-pill">{localMode?'Local journal · not signed in':'Synthetic demo'}</span>}
         {cloudMode&&<label className="global-anime-search"><UiIcon name="search"/><span className="search-label">Search all anime</span><input type="search" aria-label="Search titles or aliases" placeholder="Search all anime…" autoComplete="off" value={query} maxLength={200} onChange={e=>globalSearch(e.target.value)}/>{query&&<button type="button" aria-label="Clear global search" onClick={()=>globalSearch('')}>×</button>}</label>}
       </div>
       <div className="headline"><h1>Taiyou’s <em>Anime Library</em></h1></div>

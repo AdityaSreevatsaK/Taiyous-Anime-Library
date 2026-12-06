@@ -11,19 +11,26 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
+      - name: Scan reachable Git history for credentials
+        run: bash scripts/security-scan.sh history
       - run: npm ci --no-audit --no-fund
       - name: Audit locked dependencies
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
       - run: npm run typecheck
       - run: npm test
       - name: Validate linked provider season counts
         run: node --test scripts/season-counts.test.mjs
       - run: npm run build
+      - name: Scan public build for credentials and private files
+        run: bash scripts/security-scan.sh build
       - run: npx playwright install chromium
       - run: npm run test:e2e
       - name: Benchmark release against the exact PR base
@@ -47,7 +54,7 @@ jobs:
         run: node scripts/verify-pages.mjs
       - name: Upload synthetic release evidence
         if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: anime-release-evidence
           path: release-evidence/
@@ -55,7 +62,7 @@ jobs:
           retention-days: 7
           overwrite: true
       - name: Check enrichment configuration (presence only)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         env:
           HAS_CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID != '' }}
           HAS_ANIME_D1_ID: ${{ secrets.ANIME_D1_ID != '' }}

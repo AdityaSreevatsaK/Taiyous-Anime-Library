@@ -24,7 +24,7 @@ export class CloudLibraryRepository implements LibraryRepository {
     return importLibrary(await response.text());
   }
 }
-export async function signOut(){
-  const response=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});
+export async function signOut(allDevices=false){
+  const response=await fetch(allDevices?'/api/auth/logout-all':'/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});
   await check(response);
 }
