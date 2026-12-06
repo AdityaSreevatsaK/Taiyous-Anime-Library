@@ -1,24 +1,32 @@
 # Taiyou's Anime Library
 
-A standalone React + TypeScript personal anime journal, with franchise-based season and episode tracking. Video storage, acquisition and playback remain out of scope.
+A private, owner-authenticated anime catalogue and viewing journal built with React, TypeScript, Cloudflare Pages Functions and D1. Hugging Face OAuth provides identity, not data storage. No video acquisition, hosting or playback.
+
+[Open Anime Library](https://taiyous-anime-library.pages.dev/) · [All Anime](https://taiyous-anime-library.pages.dev/all-anime) · [Documentation index](docs/README.md)
 
 ## Using the library
 
-Open the [Anime Library](https://taiyous-anime-library.pages.dev/). An existing owner session opens the editorial Home immediately; otherwise the app starts Hugging Face sign-in. Browse featured covers, watching titles, shelf counts and collections, then open All Anime at `/all-anime` for the complete catalogue. Browse posters in batches of 60, switch to List, or open a title directly in its information view. The address retains the selected title through refresh and browser Back/Forward while signed in. Ratings and viewing status are immediately accessible; personal notes and metadata management expand on demand. Changes save automatically to D1 after a short pause. Save library writes immediately. There is no public catalogue or demo in production. Old private links still open the same journal.
+- Home presents curated covers, watching titles, shelf counts, an editorial journal and genre/collection discovery. All Anime provides full-catalogue search, genre/sort controls, optional filters, grid/list layout and batches of 60 cards.
+- Existing sessions open the private journal; otherwise the app attempts Hugging Face sign-in once and offers a manual fallback. There is no public production demo.
+- Anime information presents an artwork-led hero, synopsis, details, provider season/episode counts and separate personal tracking. Missing or broken artwork uses a branded title jacket; community ratings display at most one decimal without changing stored values.
+- Watch status, personal ratings, favourites, notes, tags, collections, season annotations and explicitly watched episodes belong to the private journal. Provider counts never mark episodes watched.
+- Cloud settings contains manual save, sign out and sign out all devices. Master controls contains add anime, collection management, import/restore, archive, metadata maintenance and export backup.
+- Changes autosave with revision guards. Conflicts preserve unsaved drafts for export or explicit reload. Offline private edits survive only in the open tab; export before closing or refreshing.
+- Import Excel/CSV through Import / restore; review the merged preview and resolve conflicts. JSON is the versioned backup format. Archive is reversible.
 
-Import the personal workbook through Import / restore. Preview every worksheet, resolve conflicting duplicate values and import. Backups retain the journal and its stable identities.
+## Bookmarkable navigation
 
-A daily GitHub Actions job fills unique reference matches, missing years and artwork for previously linked TVmaze IDs. It also runs after relevant enrichment-code changes on master. Under the catalogue, open **Enrich library metadata** and select **Enrich remaining library**. Keep the tab open, or pause and resume later. Each outcome is saved. Use the review queue for uncertain titles. Individual records support provider remapping, reference links, studio and related-title discovery and an on-demand episode guide. Source coverage varies.
+Home (`/`), All Anime (`/all-anime`), Currently Watching (`/currently-watching`), Plan to Watch (`/plan-to-watch`), Completed (`/completed`), On Hold (`/on-hold`), Dropped (`/dropped`), Favourites (`/favourites`) and Archive (`/archived`) have native links. Genres (`/genres#genre=Fantasy`), collections (`/collections#collection=…`) and anime information (`/anime#anime=…&title=…`) support bookmarks, refresh, new tabs and Back/Forward. Personal search/filter values and opaque IDs stay in client-only fragments, not CDN request paths. Legacy private URLs and detail fragments remain compatible; OAuth restores validated destinations.
 
-On the localhost development server only, `/?local=1` uses IndexedDB and `/?demo=1` uses fictional, in-memory test records. The production branch is `master`. Cloudflare deploys merges after the owner-authorised release checks.
+## Metadata and covers
 
-Read [private setup](docs/PRIVATE_SETUP.md), [the enrichment decision](docs/adr/010-catalogue-enrichment.md) and [the roadmap](docs/ROADMAP.md).
+The pinned Anime Offline Database 2026-27 reference and owner-confirmed TVmaze links supply optional metadata. Master controls → Metadata and cover maintenance opens foreground enrichment, missing-cover recovery and uncertain-match review. Keep the tab open during foreground enrichment; outcomes are checkpointed and work can resume. The daily background workflow fills missing unique reference links, years, artwork and season summaries for already linked provider IDs, preserving owner fields. Uncertain matches remain reviewable. See [metadata decisions](docs/adr/010-catalogue-enrichment.md) and [operations](docs/OPERATIONS.md).
 
-## Local development
+## Development
 
-Use Node.js 22+ and run:
+Node.js 22+ and Git; CI uses Node 22 on Ubuntu 24.04.
 
-~~~sh
+```sh
 npm ci
 npm run typecheck
 npm test
@@ -26,17 +34,12 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run dev
-~~~
+```
 
-No private cloud credentials are required for local tests. The pinned dependency lockfile was generated on an actual Node 22 GitHub Actions runner. Tests cover the domain, SQL migration semantics, mocked authentication/storage and browser behaviour; they do not replace live staging tests.
+Open `/?demo=1` on the localhost Vite development server for fictional in-memory fixtures, or `/?local=1` for isolated IndexedDB persistence. Neither needs cloud credentials. The default root is private mode even in development. The build downloads and checksum-verifies a pinned public reference; `ANIME_REFERENCE_FILE` can point to an exact offline copy. See [operations](docs/OPERATIONS.md) and [testing](docs/TESTING.md).
 
-The first build or development-server start downloads a pinned public reference release using curl. For offline builds set ANIME_REFERENCE_FILE to a previously downloaded copy of the exact release JSON. The script verifies its checksum. Private snapshot size is limited to 1.5 MB.
+## Security and release
 
-In **Review uncertain matches**, use **Recheck unresolved titles** to apply newly resolvable reference links. The matcher recognises explicit format labels such as `(Movie)`. Spelling suggestions require a manual selection, with format, year, episode count and studio shown where available.
+Production is deployed from protected `master`. Required checks: `quality` and `Cloudflare Pages`. CI includes credential scans, a moderate+ dependency gate, unit/browser tests, synthetic benchmarks and exact deployed-asset/security verification. No personal records, secrets or plaintext backups belong in Git or public artefacts. See [security](docs/SECURITY.md), [repository settings](docs/REPOSITORY_SETTINGS.md) and [release evidence](docs/RELEASE_STATUS.md).
 
-**Cover artwork.** Enrich library metadata shows how many active titles have linked covers. Use **Find missing covers** to revisit titles with an existing provider or anime reference. TVmaze supplies TV artwork when a reliable match exists. Each successful lookup is saved. Use **Filters and sorting → Cover artwork → Missing cover** to browse the remaining titles. Confirming a manual TVmaze match previews its artwork first.
-
-### Bookmarkable navigation
-Home (`/`), All Anime (`/all-anime`), Currently Watching (`/currently-watching`), Plan to Watch (`/plan-to-watch`), Completed (`/completed`), On Hold (`/on-hold`), Dropped (`/dropped`), Favourites (`/favourites`) and Archive (`/archived`) have native links. `/genres#genre=Fantasy`, `/collections#collection=…` and `/anime#anime=…&title=…` open the exact private view. Filters, search, sort and grid/list mode use client-only fragments so the CDN never receives personal identifiers or search terms. The title label is cosmetic; stable IDs resolve duplicate/renamed titles. Old `/#anime=…` bookmarks still work. OAuth restores validated destinations from short-lived tab storage.
-
-Catalogue controls: Cloud settings (cloud icon) contains sign-out and manual save; Master controls contains add/import/collection/archive/metadata/backup actions. Scores are display-rounded and absent or failed artwork receives a local title jacket, not a fake provider cover.
+For humans and AI agents: read [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [session handover](docs/SESSION_HANDOVER_PROMPT.md) before changes.

@@ -1,5 +1,8 @@
 # ADR-007: Third-party anime metadata, attribution and rights
 
+> Historical proposal; approved TVmaze and pinned reference integration are documented in ADR-009/010.
+
+
 **Status:** Proposed, no integration authorised. **Date:** 2026-11-18.
 
 ## Options

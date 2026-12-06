@@ -1,22 +1,19 @@
 ## Purpose
-Describe the domain issue, current behaviour and expected behaviour.
+Problem, expected behaviour and acceptance criteria.
 
-## Scope
-- [ ] Files and modules affected are listed
-- [ ] This PR does not alter the live Novel Library or other repositories
-- [ ] External media/content rights are respected
+## Scope and compatibility
+- [ ] Focused changes within Anime Library; sibling repos read-only.
+- [ ] Data, routing, security and rollback implications described.
+- [ ] No private records, credentials or personal screenshots.
 
 ## Verification
-- [ ] `npm ci` (after generating/updating package-lock.json)
-- [ ] `npm run typecheck`
-- [ ] `npm test`
-- [ ] `npm run build`
-- [ ] Mobile/desktop keyboard and accessibility checks if UI changed
-
-## Security / data
-- [ ] No credentials or private media in repository or VITE_* variables
-- [ ] Data migrations, backups and rollback described if applicable
-- [ ] No unapproved deployment or feature claims
+- [ ] npm ci, typecheck, unit/Node tests, build and browser tests.
+- [ ] Credential scans, public-build policy and moderate+ dependency audit.
+- [ ] Exact-base benchmark and exact Cloudflare preview verification.
+- [ ] Responsive/keyboard checks and synthetic visual evidence where applicable.
+- [ ] Required quality and Cloudflare Pages checks pass on exact head; no bypass.
+- [ ] Production verification after merge recorded separately from PR evidence.
 
 ## Documentation
-- [ ] AGENTS, data contracts and ADRs updated for behaviour changes
+- [ ] Current contracts, agent guidance, ADRs and operational docs updated where applicable.
+- [ ] Limitations, unrun tests, owner-only actions and rollback documented.

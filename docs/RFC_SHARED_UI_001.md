@@ -1,5 +1,8 @@
 # RFC-001: Potential stateless library UI reuse
 
+> Historical candidate only; not an adopted integration or current component inventory.
+
+
 **Status:** Candidate, not submitted or adopted. **Owner:** Anime Session.
 
 ## Observed overlap

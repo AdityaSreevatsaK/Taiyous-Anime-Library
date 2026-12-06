@@ -1,5 +1,8 @@
 # ADR-006: Private progress storage and authentication options
 
+> Historical proposal superseded in its selected storage/auth direction by ADR-008; see current private setup.
+
+
 **Status:** Proposed, owner approval required. **Date:** 2026-11-18.
 
 ## Context

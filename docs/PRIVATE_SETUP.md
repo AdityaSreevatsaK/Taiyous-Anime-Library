@@ -3,6 +3,8 @@
 The private journal opens directly at `/` and fails closed until all environment bindings exist on the exact authorised HTTPS origin. Existing sessions are reused; a 401 initiates one Hugging Face OAuth attempt, with a manual sign-in fallback. The old `/?private=1` URL remains compatible. Explicit sign-out suppresses automatic login until the owner chooses to sign in again.
 
 ## Dedicated infrastructure and identity
+
+The existing production service is configured and deployed. The steps below are for a new or separately approved staging installation, not instructions to recreate the live database.
 - Create a dedicated D1 database for Anime Library; bind it as ANIME_DB in the approved Cloudflare Pages environment. Never reuse a Novel/Manga database. Apply migrations 0001, 0002 and 0003 in order to the dedicated database after owner approval.
 - Register a confidential Hugging Face OAuth application in https://huggingface.co/settings/connected-applications with exact callback https://taiyous-anime-library.pages.dev/api/auth/callback (or a separately approved staging origin and separate registration). Only openid and profile scopes are required. Do not request repository/dataset access.
 - Set ANIME_APP_ORIGIN to the exact authorised HTTPS origin, HF_CLIENT_ID, HF_CLIENT_SECRET (secret), and HF_OWNER_SUBJECT (the immutable sub from a trusted verified owner identity; do not guess from username). Never commit these values or expose VITE variables.
@@ -11,7 +13,7 @@ The private journal opens directly at `/` and fails closed until all environment
 ## Security and operational acceptance
 State and S256 PKCE, one-time database-backed attempts, exact origin/redirect, provider userinfo, owner subject check, hashed revocable session tokens, Secure HttpOnly cookies, same-origin mutation checks and revision-guarded D1 writes are implemented. Sessions expire after 12 hours; OAuth attempts after 10 minutes. Provider tokens are not persisted. The app uses guarded autosave and explicit manual saves; stale revisions reject rather than overwrite.
  
-Before activating: use a dedicated staging environment, validate actual D1 migrations/RETURNING behaviour, OAuth token exchange and owner subject, cross-device collisions, logout/replay and CSRF, browser storage isolation, secure headers, rate limits, backup and recovery, Cloudflare quotas, and deployment rollback. Review database restoration with exported JSON and versioned backups. Do not enter private history until the real deployment is verified.
+For a new environment or an acceptance review: use a dedicated staging environment, validate actual D1 migrations/RETURNING behaviour, OAuth token exchange and owner subject, cross-device collisions, logout/replay and CSRF, browser storage isolation, secure headers, rate limits, backup and recovery, Cloudflare quotas, and deployment rollback. Review database restoration with exported JSON and versioned backups. Use synthetic records for staging and CI. Existing production release evidence is in [release status](RELEASE_STATUS.md); actual owner acceptance and recovery drills remain separate.
  
 References: https://huggingface.co/docs/hub/en/oauth and https://developers.cloudflare.com/d1/platform/limits/
 

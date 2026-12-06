@@ -1,7 +1,7 @@
 # Contributing and AI Agent Collaboration
 
 ## Project scope
-This repository owns anime domain, local search and initial UI. Refer to `AGENTS.md` and all `docs/*.md` before editing. Other Taiyou repositories have independent owners and release processes.
+This repository owns the complete private anime journal, its server API, metadata enrichment and UI. Refer to `AGENTS.md` and the documentation index and relevant current contracts before editing. Other Taiyou repositories have independent owners and release processes.
 
 ## Starting a task
 1. Inspect latest `master`, branches, open PRs and CI; identify whether a previous session is already modifying these files.
@@ -10,10 +10,10 @@ This repository owns anime domain, local search and initial UI. Refer to `AGENTS
 4. Create a short-lived branch from latest master. Keep the diff focused.
 5. Implement with unit tests and appropriate browser/integration evidence; update docs as source contracts evolve.
 6. Open a PR explaining problem, approach, tests, compatibility, security impact and rollback. Never claim unrun tests passed.
-7. Merge only when acceptable under current owner policy and after correctly assessing CI outcomes. Record actual merge SHA and deployment separately.
+7. Merge only after the exact-head `quality` and `Cloudflare Pages` required checks pass and the branch is up to date; squash merge, then verify the exact production deployment. Never bypass branch protection. Record actual merge SHA and deployment separately.
 
 ## Local validation
-Node 22+, run `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, `npx playwright install chromium`, `npm run test:e2e`. The lockfile is committed and CI uses `npm ci` on Ubuntu 24.04. Run all gates before review.
+Node 22+, run `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, `npx playwright install chromium`, `npm run test:e2e`. The lockfile is committed and CI uses `npm ci` on Ubuntu 24.04. Run all gates before review. CI also scans reachable Git history and dist for secrets, verifies the public build policy and audits moderate+ advisories. See `docs/TESTING.md`.
 
 ## Security and data
 No private media, real personal records, credentials, OAuth tokens or owner passphrases in Git, log files, PR descriptions, screenshots or client-exposed environment variables. Don't bypass access restrictions. Destructive data operations require explicit owner approval and verified backup/revision protection.

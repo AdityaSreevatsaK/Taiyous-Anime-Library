@@ -1,5 +1,8 @@
 # ADR-008: Personal anime tracker foundation
 
+> Historical implementation log. D1, OAuth, workbook import and private deployment are now live; current data contracts and release status supersede pending statements below.
+
+
 Status: Product direction owner-approved 29 November 2026; live configuration and provider integration pending.
 
 ## Decisions

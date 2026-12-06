@@ -1,5 +1,8 @@
 # Verification record: Anime Library, 18 November 2026
 
+> Historical 18 November evidence only, superseded as a current status report by RELEASE_STATUS.md.
+
+
 ## Current accepted automated evidence
 - Working branch: `feature/anime-episode-tracker-20261118`.
 - Passing code SHA: `f1823f5716cf062c02e4cac33ee11f843c1208e6`.
