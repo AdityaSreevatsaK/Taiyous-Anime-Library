@@ -150,7 +150,7 @@ it('rejects expired and wrong-owner sessions, including valid-format tokens',asy
   const e=env();
   const token='a'.repeat(43);
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
-  const key=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+  const key=btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
   const headers={Cookie:'__Host-taiyou-anime-session='+token};
   sessions.set(key,{owner_subject:'owner',expires_at:0});
   expect((await handleAnimeApi(req('/api/library',{headers}),e)).status).toBe(401);
