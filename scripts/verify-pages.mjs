@@ -160,6 +160,12 @@ try{
       assert.equal(await guide.locator('.season-guide-row').count(),2,'Provider season guide');
       assert.ok(await guide.getByText('7 episodes listed',{exact:true}).isVisible(),'Provider total visible');
       assert.ok(await page.getByRole('heading',{name:'Synopsis',exact:true}).isVisible(),'Synopsis panel missing');
+      await page.getByRole('button',{name:'Cloud settings, connected'}).click();
+      await page.getByRole('button',{name:'Sign out',exact:true}).click({trial:true});
+      await page.keyboard.press('Escape');
+      await page.getByRole('button',{name:'Master controls',exact:true}).click();
+      await page.getByRole('button',{name:'Export backup',exact:true}).click({trial:true});
+      await page.keyboard.press('Escape');
       await page.screenshot({path:output+'/detail-'+width+'.png',animations:'disabled',fullPage:true});
       await page.reload();
       await page.getByRole('heading',{name:'The Azure Archive',exact:true}).waitFor();

@@ -40,7 +40,7 @@ test('keyboard selection and single-episode progress never backfills the series'
 test('specials can be toggled independently of regular episodes', async ({ page }) => {
   await page.goto('/?demo=1');
   await page.getByRole('link',{name:/The Azure Archive/}).click();
-  await page.getByText('Specials & OVAs').click();
+  await page.getByRole('region',{name:'Personal episode tracking'}).getByText('Specials & OVAs',{exact:true}).click();
   const ova = page.getByRole('checkbox', { name: /Night at the Lantern Festival/ });
   const regular = page.getByRole('checkbox', { name: /A Map in the Sky/ });
   await expect(ova).toBeChecked();
@@ -666,7 +666,7 @@ test('provider-linked series shows season facts separately from personal trackin
  await expect(guide).toBeVisible();await expect(guide).toContainText('2 seasons');await expect(guide).toContainText('25 episodes listed');
  await expect(guide.locator('.season-guide-row').nth(0)).toContainText('13 episodes');await expect(guide.locator('.season-guide-row').nth(1)).toContainText('12 episodes');
  await expect(page.getByRole('region',{name:'Viewing progress'})).toContainText('Individual episode progress has not been recorded');
- await expect(page.getByLabel('Watching status')).toHaveValue('completed');await expect(page.getByLabel('My rating')).toHaveValue('8');
+ await expect(page.getByLabel('Watching status')).toHaveValue('completed');await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
  await expect(page.getByRole('region',{name:'Personal episode tracking'})).toContainText('No individual episodes are tracked yet.');
  await expect(page.getByRole('heading',{name:'Synopsis',exact:true})).toBeVisible();
  for(const width of [320,390,768,1280,1860]){await page.setViewportSize({width,height:900});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
@@ -683,4 +683,20 @@ test('reviewed season guide corrects grouped spin-offs without changing the raw 
  await expect(guide).toContainText('separate spin-off');
  await page.getByText('More anime information',{exact:true}).click();
  await expect(page.getByText('Raw provider season 4: 13 listed episodes')).toBeVisible();
+});
+
+test('detail header disclosures remain clickable above the artwork hero',async({page})=>{
+ const entry={kind:'anime',id:'menu-layer',title:'Fictional menu layering',aliases:[],genres:[],synopsis:'',seasons:[]};
+ await page.route('**/api/library',route=>route.fulfill({json:{schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry],progress:[],collections:[],seasonAnnotations:[]}}));
+ await page.goto('/anime#anime=menu-layer');
+ await expect(page.getByRole('heading',{name:entry.title,exact:true})).toBeVisible();
+ for(const width of [320,390,768,1280,1860]){
+  await page.setViewportSize({width,height:900});
+  await page.getByRole('button',{name:'Cloud settings, connected'}).click();
+  await page.getByRole('button',{name:'Sign out',exact:true}).click({trial:true});
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Master controls',exact:true}).click();
+  await page.getByRole('button',{name:'Export backup',exact:true}).click({trial:true});
+  await page.keyboard.press('Escape');
+ }
 });

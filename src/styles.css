@@ -476,3 +476,9 @@ body { background: radial-gradient(ellipse at top right,#1a2a40,transparent 50re
 .editorial-detail .detail-return .archive-action{font-size:12px}
 @media(max-width:850px){.detail-editorial-columns{grid-template-columns:1fr}.detail-main-column{grid-row:1}.detail-sidebar{grid-row:2}.editorial-detail .detail-hero{grid-template-columns:minmax(115px,180px) minmax(0,1fr);gap:22px;padding:24px}.editorial-detail .detail-overview h2{font-size:clamp(1.9rem,4.6vw,3rem)}}
 @media(max-width:540px){.editorial-detail .detail-hero{grid-template-columns:1fr;padding:22px 18px;gap:20px}.editorial-detail .detail-art{max-width:170px}.editorial-detail .detail-overview h2{font-size:2rem}.editorial-detail .detail-personal-controls{grid-template-columns:1fr}.season-guide-row{grid-template-columns:25px minmax(0,1fr) auto;gap:8px;padding:13px 10px}.season-guide-count{font-size:11px}.season-guide-row strong{font-size:13px}.anime-info-panel{padding:17px 14px}.editorial-detail .detail-sidebar .disclosure{padding-inline:14px}}
+
+/* Keep header disclosures above all isolated artwork and cover stacking contexts. */
+.private-shell .private-topbar{position:relative;z-index:30}
+.private-shell .journal-navigation{position:relative;z-index:20}
+.private-shell .workspace{position:relative;z-index:0;isolation:isolate}
+.private-shell .skip-link{z-index:90}
