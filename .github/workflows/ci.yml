@@ -31,8 +31,10 @@ jobs:
       - run: npm run build
       - name: Scan public build for credentials and private files
         run: bash scripts/security-scan.sh build
-      - run: npx playwright install chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
+      - name: Cross-browser native scroll spine regression
+        run: npx playwright test e2e/scroll-spine.spec.ts --browser=firefox && npx playwright test e2e/scroll-spine.spec.ts --browser=webkit
       - name: Benchmark release against the exact PR base
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         shell: bash

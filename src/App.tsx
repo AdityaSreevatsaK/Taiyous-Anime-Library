@@ -27,6 +27,7 @@ import {HeaderMenu,UiIcon} from './components/HeaderMenu';
 import {seasonGuide,seasonCount} from './domain/seasonGuide';
 import {SeasonGuidePanel} from './components/SeasonGuide';
 import './styles.css';
+import './scroll-spine.css';
 
 const statuses: AnimeWatchStatus[] = ['planned', 'watching', 'paused', 'completed', 'dropped'];
 const mode=journalMode(window.location.hostname,window.location.search,import.meta.env.DEV);

@@ -1,4 +1,4 @@
-:root{font-family:Inter,"Segoe UI",system-ui,sans-serif;background:#0e1724;color:#f4efe7;font-synthesis:none;color-scheme:dark}
+:root{--library-background:#0e1724;--library-accent:#e7be81;--library-accent-glow:#f2c57b;--library-accent-muted:#b48b54;font-family:Inter,"Segoe UI",system-ui,sans-serif;background:var(--library-background);color:#f4efe7;font-synthesis:none;color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;min-width:320px}

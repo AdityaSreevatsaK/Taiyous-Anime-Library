@@ -1,13 +1,13 @@
 # Current test strategy and release gates
 
-Use Node 22+; CI uses Ubuntu 24.04 and pinned actions. Run `npm ci`, `npm run typecheck`, `npm test` (Vitest src tests plus Node script tests), `npm run build`, `npx playwright install chromium`, `npm run test:e2e`. Run `node --test scripts/season-counts.test.mjs` for linked-provider count validation. Never let Vitest discover Playwright tests. No real personal data or paid API calls in CI.
+Use Node 22+; CI uses Ubuntu 24.04 and pinned actions. Run `npm ci`, `npm run typecheck`, `npm test` (Vitest src tests plus Node script tests), `npm run build`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:e2e`. Run `node --test scripts/season-counts.test.mjs` for linked-provider count validation. Never let Vitest discover Playwright tests. No real personal data or paid API calls in CI.
 
 ## Quality workflow
 
 1. Checkout full reachable history, no persisted credentials. Checksum-pinned Gitleaks history scan with no findings printed/uploaded.
 2. Locked install, npm audit at moderate severity or higher, TypeScript, Vitest and Node migration/enrichment tests.
 3. Build, Gitleaks dist scan and public-build file policy.
-4. Chromium browser tests.
+4. Full Chromium browser tests plus targeted native scroll-spine regression on Firefox and WebKit (Playwright's engine, not a physical Safari device).
 5. Same-repository PR: exact-base synthetic benchmark. Both builds open /all-anime. Three alternating cold trials on 200 fictional records under equal network conditions; compare first cards, scores and reference bytes. No live latency claims.
 6. Same-repository PR/master push: exact Pages HTML, JS/CSS and favicon comparison, route shells, header/security checks and screenshot evidence at 320/390/768/960/1280/1860px. A provider timeout or mismatched assets fails verification. Readiness deadline 12 minutes, job bound 20 minutes.
 7. Upload synthetic evidence only, retention 7 days; overwrite on rerun.
@@ -28,3 +28,5 @@ Use Node 22+; CI uses Ubuntu 24.04 and pinned actions. Run `npm ci`, `npm run ty
 Both required checks must pass before squash merge. Verify exact master deployment and record actual CI results. Review synthetic screenshot artefacts for UI changes. Latest dated evidence is [release status](RELEASE_STATUS.md); [18 November record](VALIDATION_STATUS_2026-11-18.md) is historical only. Actual owner sign-in, real-device/manual assistive-technology review, live cross-device reconciliation, backup recovery and account/edge controls are not proven by synthetic tests. See issue #15 and security runbook. Do not mark unrun tests passed.
 
 Concurrent-save regression: three-way merge by stable record keys, independent title and metadata changes, deletions, archive membership, overlapping conflicts, invalid cross-record references, bounded CAS retries and strict full restores. Browser fixtures exercise concurrent different-title saves and true conflicts; existing stale-read and repeated-409 recovery tests remain.
+
+Scroll-spine regression: `npx playwright test e2e/scroll-spine.spec.ts --browser=all` (or each browser individually). Check current palette and test-only token changes across catalogue/detail views, inherited nested styling, Chromium gradient/glow/width, Firefox native colour fallback, native keyboard/wheel scrolling, forced-colour reset where supported and narrow viewport behaviour. WebKit tests cover token inheritance and scrolling; physical Safari, native pointer-drag appearance and mobile touch acceptance remain manual. No production JavaScript, private records or extra network requests are introduced.

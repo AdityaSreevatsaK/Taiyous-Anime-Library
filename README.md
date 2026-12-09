@@ -6,6 +6,7 @@ A private, owner-authenticated anime catalogue and viewing journal built with Re
 
 ## Using the library
 
+- Desktop native scrollbars use a palette-aware glowing spine; touch, narrow screens and high-contrast settings retain system controls.
 - Home presents curated covers, watching titles, shelf counts, an editorial journal and genre/collection discovery. All Anime provides full-catalogue search, genre/sort controls, optional filters, grid/list layout and batches of 60 cards.
 - Existing sessions open the private journal; otherwise the app attempts Hugging Face sign-in once and offers a manual fallback. There is no public production demo.
 - Anime information presents an artwork-led hero, synopsis, details, provider season/episode counts and separate personal tracking. Missing or broken artwork uses a branded title jacket; community ratings display at most one decimal without changing stored values.
@@ -31,7 +32,7 @@ npm ci
 npm run typecheck
 npm test
 npm run build
-npx playwright install chromium
+npx playwright install --with-deps chromium firefox webkit
 npm run test:e2e
 npm run dev
 ```
