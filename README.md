@@ -11,7 +11,7 @@ A private, owner-authenticated anime catalogue and viewing journal built with Re
 - Anime information presents an artwork-led hero, synopsis, details, provider season/episode counts and separate personal tracking. Missing or broken artwork uses a branded title jacket; community ratings display at most one decimal without changing stored values.
 - Watch status, personal ratings, favourites, notes, tags, collections, season annotations and explicitly watched episodes belong to the private journal. Provider counts never mark episodes watched.
 - Cloud settings contains manual save, sign out and sign out all devices. Master controls contains add anime, collection management, import/restore, archive, metadata maintenance and export backup.
-- Changes autosave with revision guards. Conflicts preserve unsaved drafts for export or explicit reload. Offline private edits survive only in the open tab; export before closing or refreshing.
+- Changes autosave with revision guards. Independent concurrent edits reconcile automatically; overlapping conflicts preserve unsaved drafts for export or explicit reload. Offline private edits survive only in the open tab; export before closing or refreshing.
 - Import Excel/CSV through Import / restore; review the merged preview and resolve conflicts. JSON is the versioned backup format. Archive is reversible.
 
 ## Bookmarkable navigation

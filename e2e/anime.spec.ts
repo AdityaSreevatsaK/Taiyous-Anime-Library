@@ -700,3 +700,85 @@ test('detail header disclosures remain clickable above the artwork hero',async({
   await page.keyboard.press('Escape');
  }
 });
+
+test('two open anime pages automatically reconcile independent stale saves',async({page,context})=>{
+ const entry=(id:string)=>({kind:'anime',id,title:'Fictional '+id,aliases:[],genres:[],synopsis:'',seasons:[]});
+ let saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry('concurrent-a'),entry('concurrent-b')],progress:[],collections:[],seasonAnnotations:[]};
+ let conflicts=0,writes=0;
+ let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve;});
+ await context.route('**/api/library',async route=>{
+   if(route.request().method()==='PUT'){
+     const draft=route.request().postDataJSON();
+     await gate;
+     if(draft.revision!==saved.revision){conflicts++;await route.fulfill({status:409,json:{error:'Revision conflict'}});return;}
+     saved={...draft,revision:saved.revision+1};writes++;
+   }
+   await route.fulfill({json:saved});
+ });
+ const other=await context.newPage();
+ try {
+   await page.goto('/anime#anime=concurrent-a');
+   await other.goto('/anime#anime=concurrent-b');
+   const first=page.getByLabel('My rating',{exact:true}),second=other.getByLabel('My rating',{exact:true});
+   await expect(first).toBeVisible();await expect(second).toBeVisible();
+   await first.selectOption('8');await second.selectOption('9');
+   release();
+   await expect.poll(()=>writes).toBe(2);
+   expect(conflicts).toBeGreaterThanOrEqual(1);
+   expect(saved.revision).toBe(3);
+   expect(saved.progress.map((p:{animeId:string;rating:number})=>[p.animeId,p.rating]).sort()).toEqual([['concurrent-a',8],['concurrent-b',9]]);
+   for(const tab of [page,other]){
+     await expect(tab.getByRole('button',{name:'Cloud settings, connected'})).toBeVisible();
+     await expect(tab.getByRole('heading',{name:'Recover unsaved changes'})).toHaveCount(0);
+   }
+   await page.reload();await other.reload();
+   await expect(first).toHaveValue('8');await expect(second).toHaveValue('9');
+ }finally{release();await other.close();}
+});
+
+test('a real same-record conflict never overwrites the other saved rating',async({page})=>{
+ const entry={kind:'anime',id:'overlap-fixture',title:'Fictional overlap',aliases:[],genres:[],synopsis:'',seasons:[]};
+ const progress={animeId:entry.id,status:'planned',updatedAt:'2026-01-01',watchedEpisodeIds:[],tags:[],collectionIds:[]};
+ let saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry],progress:[progress],collections:[],seasonAnnotations:[]};
+ let writes=0;
+ await page.route('**/api/library',async route=>{
+   if(route.request().method()==='PUT'){
+     writes++;
+     if(writes===1){saved={...saved,revision:2,progress:[{...progress,rating:9} as typeof progress]};}
+     await route.fulfill({status:409,json:{error:'Revision conflict'}});return;
+   }
+   await route.fulfill({json:saved});
+ });
+ await page.goto('/anime#anime=overlap-fixture');
+ await page.getByLabel('My rating',{exact:true}).selectOption('8');
+ await expect(page.getByRole('heading',{name:'Recover unsaved changes'})).toBeVisible();
+ await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
+ expect(writes).toBe(1);
+ expect(saved.progress[0]).toMatchObject({rating:9});
+});
+
+test('a background metadata revision does not block personal progress on the same title',async({page})=>{
+ const entry={kind:'anime',id:'metadata-race',title:'Fictional metadata race',aliases:[],genres:[],synopsis:'',seasons:[]};
+ let saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry],progress:[],collections:[],seasonAnnotations:[]};
+ let writes=0;
+ await page.route('**/api/library',async route=>{
+   if(route.request().method()==='PUT'){
+     const draft=route.request().postDataJSON();
+     writes++;
+     if(writes===1){
+       saved={...saved,revision:2,entries:[{...entry,releaseYear:2020} as typeof entry]};
+       await route.fulfill({status:409,json:{error:'Revision conflict'}});return;
+     }
+     expect(draft.revision).toBe(2);expect(draft.entries[0].releaseYear).toBe(2020);expect(draft.progress[0].rating).toBe(7);
+     saved={...draft,revision:3};
+   }
+   await route.fulfill({json:saved});
+ });
+ await page.goto('/anime#anime=metadata-race');
+ await page.getByLabel('My rating',{exact:true}).selectOption('7');
+ await expect(page.getByRole('button',{name:'Cloud settings, connected'})).toBeVisible();
+ await expect.poll(()=>saved.revision).toBe(3);
+ await expect(page.getByRole('heading',{name:'Recover unsaved changes'})).toHaveCount(0);
+ expect(writes).toBe(2);
+});

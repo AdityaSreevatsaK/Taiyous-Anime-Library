@@ -26,3 +26,5 @@ Use Node 22+; CI uses Ubuntu 24.04 and pinned actions. Run `npm ci`, `npm run ty
 ## Release and acceptance
 
 Both required checks must pass before squash merge. Verify exact master deployment and record actual CI results. Review synthetic screenshot artefacts for UI changes. Latest dated evidence is [release status](RELEASE_STATUS.md); [18 November record](VALIDATION_STATUS_2026-11-18.md) is historical only. Actual owner sign-in, real-device/manual assistive-technology review, live cross-device reconciliation, backup recovery and account/edge controls are not proven by synthetic tests. See issue #15 and security runbook. Do not mark unrun tests passed.
+
+Concurrent-save regression: three-way merge by stable record keys, independent title and metadata changes, deletions, archive membership, overlapping conflicts, invalid cross-record references, bounded CAS retries and strict full restores. Browser fixtures exercise concurrent different-title saves and true conflicts; existing stale-read and repeated-409 recovery tests remain.
