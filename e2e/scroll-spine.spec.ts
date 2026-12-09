@@ -79,25 +79,53 @@ test('native scroll spine follows palette tokens across routes and nested scroll
   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
 });
 
-test('forced colours and narrow screens keep system scrollbar settings',async({page,browserName})=>{
+test('forced colours and narrow screens keep system scrollbar settings',async({page,context,browserName})=>{
   await page.setViewportSize({width:1280,height:800});
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();
-  if(browserName!=='webkit'){
-    await page.emulateMedia({forcedColors:'active'});
-    expect(await page.evaluate(()=>matchMedia('(forced-colors: active)').matches)).toBe(true);
-    expect(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollbarColor)).toBe('auto');
-    expect(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollbarWidth)).toBe('auto');
-    await page.emulateMedia({forcedColors:'none'});
-  }
-  await page.setViewportSize({width:390,height:800});
-  const result=await page.evaluate(()=>({
-    rich:matchMedia('(forced-colors: none) and (pointer: fine) and (min-width: 600px)').matches,
+  // Compare to a control document in the same browser and media mode. Headless
+  // engines can suppress native scrollbar painting, even with an author value
+  // of auto; do not mistake that platform policy for a site-specific rule.
+  const control=await context.newPage();
+  const nativeStyles=()=>({
     width:getComputedStyle(document.documentElement).scrollbarWidth,
     colour:getComputedStyle(document.documentElement).scrollbarColor,
     supports:CSS.supports('scrollbar-color','red blue'),
-  }));
-  expect(result.rich).toBe(false);
-  if(result.supports){expect(result.colour).toBe('auto');expect(result.width).toBe('auto');}
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    rich:matchMedia('(forced-colors: none) and (pointer: fine) and (min-width: 600px)').matches,
+  });
+  try{
+    await control.setViewportSize({width:1280,height:800});
+    await control.setContent('<!doctype html><html><body style="min-height:2200px">Native scrollbar reference</body></html>');
+    if(browserName!=='webkit'){
+      await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
+      await control.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
+      expect(await page.evaluate(()=>matchMedia('(forced-colors: active)').matches)).toBe(true);
+      expect(await control.evaluate(()=>matchMedia('(forced-colors: active)').matches)).toBe(true);
+      const expected=await control.evaluate(nativeStyles);
+      const actual=await page.evaluate(nativeStyles);
+      expect(actual.rich).toBe(false);
+      expect(actual.colour).toBe('auto');
+      expect(actual.width).toBe(expected.width);
+      // The forced-colours CSS must explicitly request the system values,
+      // even if the browser's headless policy overrides the computed width.
+      const reset=await page.evaluate(()=>{
+        const rules=Array.from(document.styleSheets).flatMap(sheet=>{try{return Array.from(sheet.cssRules);}catch{return [];}});
+        return rules.some(rule=>rule instanceof CSSMediaRule&&rule.conditionText==='(forced-colors: active)'&&Array.from(rule.cssRules).some(child=>child instanceof CSSStyleRule&&document.documentElement.matches(child.selectorText)&&child.style.getPropertyValue('scrollbar-width')==='auto'&&child.style.getPropertyValue('scrollbar-color')==='auto'));
+      });
+      expect(reset).toBe(true);
+      await page.evaluate(()=>{document.body.style.minHeight='2200px';window.scrollTo(0,0);});
+      await page.bringToFront();
+      await page.keyboard.press('End');
+      await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
+      await page.emulateMedia({forcedColors:'none'});
+      await control.emulateMedia({forcedColors:'none'});
+    }
+    await page.setViewportSize({width:390,height:800});
+    await control.setViewportSize({width:390,height:800});
+    const result=await page.evaluate(nativeStyles);
+    const expected=await control.evaluate(nativeStyles);
+    expect(result.rich).toBe(false);
+    if(result.supports){expect(result.colour).toBe(expected.colour);expect(result.width).toBe(expected.width);}
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }finally{await control.close();}
 });
