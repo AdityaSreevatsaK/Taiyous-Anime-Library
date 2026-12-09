@@ -1,0 +1,53 @@
+/* Native glowing scroll spine, adapted from Taiyou's Novel Library PR #157.
+   Theme tokens inherit from the active palette. No new scrolling mechanism. */
+html {
+  --library-scroll-track: var(--library-background, #0e1724);
+  --library-scroll-thumb: var(--library-accent-muted, #b48b54);
+  --library-scroll-hover: var(--library-accent, #e7be81);
+  --library-scroll-glow: var(--library-accent-glow, #f2c57b);
+}
+
+/* Preserve the OS controls on narrow screens, touch devices and in forced colours.
+   Desktop standard colours are the fallback in Firefox and older engines. */
+@media (forced-colors: none) and (pointer: fine) and (min-width: 600px) {
+  html {
+    scrollbar-width: auto;
+    scrollbar-color: var(--library-scroll-thumb) var(--library-scroll-track);
+  }
+
+  /* Non-auto standard colours override WebKit pseudo-element styling.
+     Reset them in supporting engines before applying the richer native thumb. */
+  @supports selector(::-webkit-scrollbar) {
+    :is(html, body, body *) {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+    html::-webkit-scrollbar { width: 18px; height: 11px; }
+    :is(body, body *)::-webkit-scrollbar { width: 10px; height: 10px; }
+    :is(html, body, body *)::-webkit-scrollbar-track {
+      background: var(--library-scroll-track);
+    }
+    :is(html, body, body *)::-webkit-scrollbar-thumb {
+      border: 2px solid var(--library-scroll-track);
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--library-scroll-thumb), var(--library-scroll-hover) 50%, var(--library-scroll-thumb));
+      background-clip: padding-box;
+      box-shadow: inset 0 0 4px 1px var(--library-scroll-glow);
+    }
+    :is(html, body, body *)::-webkit-scrollbar-thumb:horizontal {
+      background-image: linear-gradient(0deg, var(--library-scroll-thumb), var(--library-scroll-hover) 50%, var(--library-scroll-thumb));
+    }
+    :is(html, body, body *)::-webkit-scrollbar-thumb:hover,
+    :is(html, body, body *)::-webkit-scrollbar-thumb:active {
+      /* Maintain the gradient; intensify only the inset glow. */
+      box-shadow: inset 0 0 5px 2px var(--library-scroll-glow);
+    }
+    :is(html, body, body *)::-webkit-scrollbar-corner {
+      background: var(--library-scroll-track);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  :is(html, body, body *) { scrollbar-width: auto; scrollbar-color: auto; }
+}
