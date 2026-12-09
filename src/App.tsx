@@ -7,6 +7,7 @@ import type { AnimeEntry, AnimeProgress, AnimeWatchStatus, AnimeFormat, AnimeEpi
 import { decodeLibrary, emptyLibrary, type LibrarySnapshot } from './domain/library';
 import { IndexedDbLibraryRepository, RevisionConflict } from './domain/libraryRepository';
 import { CloudLibraryRepository, SignInRequired, signOut } from './domain/cloudLibraryRepository';
+import {saveReconciled} from './domain/reconcileLibrary';
 import { addAnime, addSeason, addEpisode, renameAnime, updateSeasonAnnotation, setArchived } from './domain/catalogueCommands';
 import { ImportTools, downloadBackup } from './components/ImportTools';
 import { MetadataTools } from './components/MetadataTools';
@@ -89,6 +90,9 @@ export default function App() {
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const lock = useRef(false);
+  const savedBase=useRef<LibrarySnapshot>(snapshot);
+  const replacingBackup=useRef(false);
+  function acceptSaved(value:LibrarySnapshot){savedBase.current=value;replacingBackup.current=false;setSnapshot(value);}
   // Invalidate in-flight reads synchronously before any local mutation or save.
   const mutationEpoch = useRef(0);
   const [visibleLimit,setVisibleLimit]=useState(CATALOGUE_BATCH);
@@ -111,7 +115,7 @@ export default function App() {
         setCatalogueOpen(isCataloguePath(window.location.pathname));
         setFilters(readCatalogueView(window.location.pathname,window.location.hash));
       }
-      setSnapshot(s);
+      acceptSaved(s);
       setLoaded(true);
     }).catch(e => {
       if(!active)return;
@@ -165,7 +169,7 @@ export default function App() {
         const latest=await repository.load();
         if(active && epoch===mutationEpoch.current && !lock.current && latest.revision>snapshot.revision){
           mutationEpoch.current++;
-          setSnapshot(latest);
+          acceptSaved(latest);
           setTagDraft(latest.progress.find(p=>p.animeId===selectedId)?.tags.join(', ')??'');
         }
       } catch(e){if(active&&epoch===mutationEpoch.current&&e instanceof SignInRequired)setNeedsLogin(true);}
@@ -173,9 +177,9 @@ export default function App() {
     document.addEventListener('visibilitychange',refresh);
     return ()=>{active=false;document.removeEventListener('visibilitychange',refresh);};
   },[loaded,dirty,busy,enriching,saveConflict,needsLogin,online,snapshot.revision,selectedId]);
-  function apply(next: LibrarySnapshot) {
+  function apply(next: LibrarySnapshot,fullRestore=false) {
     if(lock.current){setError('A save is in progress. Please try the edit again once it finishes.');return;}
-    try { const validated=decodeLibrary(next); mutationEpoch.current++; setSnapshot(validated); setDirty(true); setError(''); setMessage(''); }
+    try { const validated=decodeLibrary(next); if(fullRestore)replacingBackup.current=true; mutationEpoch.current++; setSnapshot(validated); setDirty(true); setError(''); setMessage(''); }
     catch (e) { setError(e instanceof Error ? e.message : 'Invalid change'); }
   }
   function perform(fn: () => LibrarySnapshot) {
@@ -184,7 +188,7 @@ export default function App() {
   async function save() {
     if (!persistentMode || !loaded || lock.current) return;
     lock.current = true; mutationEpoch.current++; setBusy(true); setError(''); setMessage('');
-    try { setSnapshot(await repository.save(snapshot.revision, snapshot)); setDirty(false);setSaveConflict(false); setMessage(cloudMode?'Saved to private cloud.':'Saved on this device.'); }
+    try { const saved=await saveReconciled(repository,savedBase.current,snapshot,!replacingBackup.current);acceptSaved(saved);setDirty(false);setSaveConflict(false);setMessage(cloudMode?'Saved to private cloud.':'Saved on this device.'); }
     catch (e) { setSaveConflict(e instanceof RevisionConflict);setNeedsLogin(e instanceof SignInRequired);setError(e instanceof Error ? e.message : 'Save failed. Changes remain unsaved.'); }
     finally { lock.current = false; setBusy(false); }
   }
@@ -199,7 +203,7 @@ export default function App() {
     lock.current=true;mutationEpoch.current++;setBusy(true);setError('');
     try{
       const latest=await repository.load();
-      setSnapshot(latest);browseShelf('all');setTagDraft('');
+      acceptSaved(latest);browseShelf('all');setTagDraft('');
       setDirty(false);setSaveConflict(false);setNeedsLogin(false);setMessage('Latest saved library loaded.');
     }catch(e){setNeedsLogin(e instanceof SignInRequired);setError(e instanceof Error?e.message:'Reload failed');}
     finally{lock.current=false;setBusy(false);}
@@ -208,7 +212,7 @@ export default function App() {
     if (!cloudMode || lock.current || (dirty && !window.confirm('Discard unsaved edits and sign out?'))) return;
     if(allDevices&&!window.confirm('Sign out of every Anime Library session, including this device?'))return;
     lock.current=true;mutationEpoch.current++;setBusy(true);
-    try { await signOut(allDevices); setSnapshot(emptyLibrary());setDirty(false);try{clearSignIn(window.sessionStorage);}catch{/* unavailable */}window.location.replace('/?auth=signed-out'); }
+    try { await signOut(allDevices); acceptSaved(emptyLibrary());setDirty(false);try{clearSignIn(window.sessionStorage);}catch{/* unavailable */}window.location.replace('/?auth=signed-out'); }
     catch(e){setError(e instanceof Error?e.message:'Sign-out failed');}
     finally{lock.current=false;setBusy(false);}
   }
@@ -351,7 +355,7 @@ export default function App() {
       </div>}
       {cloudMode&&<div className="journal-announcement" role="status">{busy?'Saving…':dirty?'Unsaved changes':message}</div>}
       {error && <p className="journal-error" role="alert">{error}</p>}
-      {persistentMode&&(saveConflict||needsLogin)&&<div className="import-panel"><h3>Recover unsaved changes</h3><p>Your draft has not been discarded. Export it before reloading or signing in again.</p><div className="journal-toolbar"><button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(String(e));}}}>Export unsaved draft</button><button onClick={()=>void reloadSaved()}>Reload saved library</button>{cloudMode&&needsLogin&&<button onClick={()=>{if(window.confirm('Have you exported any unsaved edits? Signing in leaves this page.'))startSignIn();}}>Sign in again</button>}</div></div>}
+      {persistentMode&&(saveConflict||needsLogin)&&<div className="import-panel"><h3>Recover unsaved changes</h3><p>Your draft has not been discarded. Overlapping changes or repeated concurrent saves need your review. Export it before reloading or signing in again.</p><div className="journal-toolbar"><button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(String(e));}}}>Export unsaved draft</button><button onClick={()=>void reloadSaved()}>Reload saved library</button>{cloudMode&&needsLogin&&<button onClick={()=>{if(window.confirm('Have you exported any unsaved edits? Signing in leaves this page.'))startSignIn();}}>Sign in again</button>}</div></div>}
       {showAdd && <form className="journal-form" onSubmit={e=>{
         e.preventDefault(); const data=new FormData(e.currentTarget);
         try {
@@ -367,7 +371,7 @@ export default function App() {
         <button className="primary-action" type="submit">Create anime</button>
       </form>}
 
-      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={next=>{apply(next);browseShelf('all');setTagDraft('');setShowImport(false);}}/>}
+      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={(next,fullRestore)=>{apply(next,fullRestore);browseShelf('all');setTagDraft('');setShowImport(false);}}/>}
     {homeOpen&&<EditorialHome entries={activeEntries} progress={progress} collections={groups} onOpen={choose} onBrowse={browseShelf} onGenre={browseGenre} onCollection={browseCollection}/>}
     <div className="workspace" hidden={homeOpen}>
       {!homeOpen&&<section hidden={detailOpen} className="catalogue" aria-labelledby="catalogue-heading">
@@ -584,8 +588,8 @@ export default function App() {
     <div className="background-tools" hidden={(detailOpen||homeOpen)&&!enriching}>
     {cloudMode&&<BulkMetadata onOpen={setMetadataOpen} reference={reference} snapshot={snapshot} disabled={busy||dirty||saveConflict||needsLogin||!online} onRunning={running=>{lock.current=running;mutationEpoch.current++;setEnriching(running);}} review={entry=>{choose(entry);}} checkpoint={async next=>{
       try {
-        const saved=await repository.save(next.revision,next);
-        setSnapshot(saved);setDirty(false);setMessage('Saved to private cloud.');return saved;
+        const saved=await saveReconciled(repository,savedBase.current,next);
+        acceptSaved(saved);setDirty(false);setMessage('Saved to private cloud.');return saved;
       } catch(e){setSaveConflict(e instanceof RevisionConflict);setNeedsLogin(e instanceof SignInRequired);throw e;}
     }}/>}
     </div>

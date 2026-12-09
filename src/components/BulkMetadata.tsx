@@ -34,8 +34,14 @@ export function BulkMetadata({snapshot,onOpen,reference:loadedReference,disabled
       const reference=await loadReference();
       let added=0;
       const targets=coverOnly?coverTargets:pending;
-      for(const [index,entry] of targets.entries()){
+      for(const [index,target] of targets.entries()){
         ac.signal.throwIfAborted();
+        // A previous checkpoint may have merged changes from another tab or the daily job.
+        // Never rebuild metadata using an entry captured before that checkpoint.
+        const entry=latest.entries.find(a=>a.id===target.id);
+        if(!entry||latest.archivedAnimeIds?.includes(entry.id))continue;
+        if(coverOnly&&safePoster(entry.artwork?.url))continue;
+        if(!coverOnly&&(entry.needsMetadataReview!==undefined||entry.reference202627!==undefined))continue;
         setNotice('Looking up '+(index+1)+' of '+targets.length+' · '+entry.title+'…');
         const known=[entry.title,...entry.aliases];
         const options=reference.lookup(known,entry.releaseYear);

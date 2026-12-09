@@ -11,7 +11,7 @@ export function downloadBackup(s:LibrarySnapshot) {
   const link=document.createElement('a');link.href=url;link.download='anime-library-backup.json';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export function ImportTools({snapshot,localMode,onApply}:{snapshot:LibrarySnapshot;localMode:boolean;onApply:(s:LibrarySnapshot)=>void}){
+export function ImportTools({snapshot,localMode,onApply}:{snapshot:LibrarySnapshot;localMode:boolean;onApply:(s:LibrarySnapshot,fullRestore?:boolean)=>void}){
   const [table,setTable]=useState<CsvTable|null>(null);
   const [personal,setPersonal]=useState<PersonalRow[]|null>(null);
   const [sheets,setSheets]=useState<WorkbookSheet[]>([]);
@@ -80,6 +80,6 @@ export function ImportTools({snapshot,localMode,onApply}:{snapshot:LibrarySnapsh
     {restore&&<div><p>Validated backup: {restore.entries.length} franchises, {restore.progress.length} progress records. Restoring replaces the current draft only; save separately to persist.</p>
       <button onClick={()=>{try{downloadBackup(snapshot);setBackupDone(true);}catch(e){setError(String(e));}}}>Download current backup</button>
       <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I have kept the current backup and approve replacing this draft.</label>
-      <button disabled={!confirmed||!backupDone} onClick={()=>onApply({...restore,revision:snapshot.revision})}>Restore validated backup</button></div>}
+      <button disabled={!confirmed||!backupDone} onClick={()=>onApply({...restore,revision:snapshot.revision},true)}>Restore validated backup</button></div>}
   </section>;
 }
