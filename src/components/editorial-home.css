@@ -48,7 +48,7 @@
 .home-watch-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
 .home-watch-card,.home-shelf-card{display:flex;gap:14px;align-items:center;min-width:0;padding:13px;background:#172536;border:1px solid #3b4e64;border-radius:5px;text-align:left;color:#f4efe7}
 .home-watch-card:hover,.home-shelf-card:hover{border-color:#d5b17b;background:#203247}
-.home-poster{display:flex;align-items:center;justify-content:center;flex:0 0 70px;width:70px;aspect-ratio:2/3;background:#22364e;color:#d0d9e4;font-size:9px;text-align:center;overflow:hidden;border-radius:3px}
+.home-poster{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 70px;width:70px;aspect-ratio:2/3;background:#22364e;color:#d0d9e4;font-size:9px;text-align:center;overflow:hidden;border-radius:3px}
 .home-poster img{width:100%;height:100%;object-fit:cover}
 .home-watch-card>span:nth-child(2),.home-shelf-card>span:nth-child(2){display:grid;gap:8px;min-width:0;flex:1}
 .home-watch-card strong,.home-shelf-card strong{font:600 17px/1.25 Georgia,serif;overflow-wrap:anywhere}

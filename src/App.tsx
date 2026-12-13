@@ -18,6 +18,7 @@ import {safePoster,sourceUrl} from './domain/metadata';
 import { CollectionManager, SeasonEditor } from './components/JournalTools';
 import { setFavourite, libraryStats } from './domain/journalTools';
 import { CoverImage } from './components/CoverImage';
+import {PosterImage} from './components/PosterImage';
 import { animeRoute, readAnimeRoute } from './domain/animeRoutes';
 import {catalogueUrl,readCatalogueView,defaultCatalogueView,shelfView,shelfUrl,genreUrl,detailUrl,isCataloguePath,type CatalogueView,type Shelf} from './domain/libraryRoutes';
 import {journalMode,pendingSignIn,rememberSignIn,clearSignIn,autoSignInAllowed,signedInRoute} from './domain/journalEntry';
@@ -415,7 +416,7 @@ export default function App() {
               <a href={cloudMode?detailUrl(item.id,item.title):animeRoute(window.location.pathname,window.location.search,item.id)} className="series-card"
                 aria-label={'Open '+item.title+' · '+labelStatus(state.status)+(state.favourite?' · Favourite':'')+(state.rating?' · My rating '+state.rating:'')+(providerScore!==undefined?' · Community '+providerScore:'')} onClick={event => {if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return;event.preventDefault();lastCard.current=event.currentTarget;choose(item);}}>
                 <span aria-hidden="true" className={'poster poster-' + posterTheme}>
-                  {cloudMode?<CoverImage key={item.artwork?.url??item.id} url={safePoster(item.artwork?.url)} title={item.title}/>:null}
+                  {cloudMode&&!detailOpen?<CoverImage key={item.artwork?.url??item.id} url={safePoster(item.artwork?.url)} title={item.title}/>:null}
                 </span>
                 <span className="series-copy">
                   <span className="series-title">{item.title}</span>
@@ -435,7 +436,7 @@ export default function App() {
       <section hidden={!detailOpen} className="detail" aria-labelledby="detail-heading">
         {detailOpen && selected && current && summary && guide ? <div key={selected.id} className="detail-content editorial-detail">
           <div className="detail-top detail-hero">
-            <div className="detail-hero-backdrop" aria-hidden="true">{safePoster(selected.artwork?.url)&&<img key={selected.artwork?.url} src={safePoster(selected.artwork?.url)} alt="" referrerPolicy="no-referrer" decoding="async"/>}</div>
+            <div className="detail-hero-backdrop" aria-hidden="true">{safePoster(selected.artwork?.url)&&<PosterImage url={safePoster(selected.artwork?.url)!} priority/>}</div>
             <div className="detail-art">
               <CoverImage key={selected.artwork?.url??selected.id} url={cloudMode?safePoster(selected.artwork?.url):!persistentMode&&entries.some(e=>e.id===selected.id)?'/art/landscape-'+entries.findIndex(e=>e.id===selected.id)+'.webp':undefined} title={selected.title} detail/>
             </div>

@@ -46,3 +46,6 @@ The current quality workflow includes a presence-only configuration check on mas
 
 ### Concurrent edits
 Normal saves and foreground metadata checkpoints retain their last confirmed baseline and automatically reconcile independent changes after a 409, including changes on different titles or background metadata versus personal progress. At most three retry writes; every write still uses compare-and-swap. Same-record conflicts, invalid combinations and full backup replacements stop safely; export the draft before explicit reload. No schema or security changes.
+
+### Catalogue network budget
+The Novel Library-inspired cover admission queue limits native image starts to four, only for visible cards or the selected/featured artwork. Pending offscreen work is removed; failed/stalled loads release slots. Direct detail routes do not load hidden catalogue covers. Home probes three hero candidates at a time, replacing failed candidates from the existing bounded pool. Metadata lookups stay explicit or in scheduled enrichment; no per-title provider lookups on browse. The browser may reuse cached images according to upstream HTTP policy. No CORS/CSP relaxation, image proxy, durable private cache, new storage or change to artwork licence is introduced.
