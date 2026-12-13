@@ -21,6 +21,8 @@ Home (`/`), All Anime (`/all-anime`), Currently Watching (`/currently-watching`)
 
 ## Metadata and covers
 
+Browsing reads the authenticated D1 catalogue in bulk, not one metadata request per title. The reference scores and deferred index are shared compressed files. Covers use the stored provider URLs, a viewport gate and a maximum of four admitted image loads; hidden catalogue cards do not start downloads on detail routes. The home gallery starts three candidates and tries replacements only on failure. Browser HTTP caching is retained; cold visible covers still require individual image requests. No private catalogue is persisted to disk.
+
 The pinned Anime Offline Database 2026-27 reference and owner-confirmed TVmaze links supply optional metadata. Master controls → Metadata and cover maintenance opens foreground enrichment, missing-cover recovery and uncertain-match review. Keep the tab open during foreground enrichment; outcomes are checkpointed and work can resume. The daily background workflow fills missing unique reference links, years, artwork and season summaries for already linked provider IDs, preserving owner fields. Uncertain matches remain reviewable. See [metadata decisions](docs/adr/010-catalogue-enrichment.md) and [operations](docs/OPERATIONS.md).
 
 ## Development

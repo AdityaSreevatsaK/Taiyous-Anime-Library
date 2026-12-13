@@ -3,6 +3,7 @@ import type {AnimeEntry,AnimeProgress,AnimeCollection,AnimeWatchStatus} from '..
 import {curateHome} from '../domain/homeCuration';
 import {safePoster} from '../domain/metadata';
 import {TitleCover} from './CoverImage';
+import {PosterImage} from './PosterImage';
 import {emptyProgress,summariseProgress} from '../domain/progress';
 import {detailUrl,shelfUrl,genreUrl,collectionUrl} from '../domain/libraryRoutes';
 import './editorial-home.css';
@@ -15,14 +16,16 @@ interface Props {
 const statusLabel=(status?:AnimeWatchStatus)=>status==='watching'?'Watching':status==='completed'?'Completed':status==='paused'?'On hold':status==='dropped'?'Dropped':'Plan to watch';
 function HomePoster({entry}:{entry:AnimeEntry}){
  const url=safePoster(entry.artwork?.url);const [failed,setFailed]=useState(false);
- return <span className="home-poster">{url&&!failed?<img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>:<TitleCover title={entry.title}/>}</span>;
+ return <span className="home-poster">{url&&!failed?<PosterImage url={url} onFailure={()=>setFailed(true)}/>:<TitleCover title={entry.title}/>}</span>;
 }
 export function EditorialHome({entries,progress,collections,onOpen,onBrowse,onGenre,onCollection}:Props){
  const [seed]=useState(()=>Math.floor(Math.random()*0xffffffff)||1);
  const curation=useMemo(()=>curateHome(entries,progress,collections,seed),[entries,progress,collections,seed]);
  const [loaded,setLoaded]=useState<ReadonlySet<string>>(()=>new Set());
  const [preview,setPreview]=useState<string|null>(null);
- const visible=curation.covered.filter(a=>loaded.has(a.id)).slice(0,3);
+ const [failedCovers,setFailedCovers]=useState<ReadonlySet<string>>(()=>new Set());
+ const candidates=curation.covered.filter(a=>!failedCovers.has(a.id+':'+a.artwork?.url)).slice(0,3);
+ const visible=candidates.filter(a=>loaded.has(a.id));
  const featured=visible.find(a=>a.id===preview)??visible[Math.min(1,visible.length-1)]??curation.featured;
  const counts={all:entries.length,watching:entries.filter(a=>progress[a.id]?.status==='watching').length,planned:entries.filter(a=>(progress[a.id]?.status??'planned')==='planned').length,completed:entries.filter(a=>progress[a.id]?.status==='completed').length,favourites:entries.filter(a=>progress[a.id]?.favourite).length};
  const href=(entry:AnimeEntry)=>detailUrl(entry.id,entry.title);
@@ -41,7 +44,7 @@ export function EditorialHome({entries,progress,collections,onOpen,onBrowse,onGe
      </div>
      <div className={'home-gallery home-gallery-count-'+visible.length} aria-label="Featured anime covers">
       <div className="home-halo" aria-hidden="true"/>
-      {curation.covered.map(entry=>{const index=visible.findIndex(a=>a.id===entry.id);const url=safePoster(entry.artwork?.url);return <a key={entry.id+url} href={href(entry)} className={'home-jacket '+(index<0?'home-jacket-pending':'home-jacket-'+index)+(featured?.id===entry.id?' home-jacket-selected':'')} tabIndex={index<0?-1:0} aria-hidden={index<0||undefined} aria-label={'Featured cover for '+entry.title} onMouseEnter={()=>setPreview(entry.id)} onMouseLeave={()=>setPreview(null)} onFocus={()=>setPreview(entry.id)} onBlur={()=>setPreview(null)} onClick={e=>open(e,entry)}><img src={url} alt="" decoding="async" referrerPolicy="no-referrer" onLoad={e=>{const img=e.currentTarget;void img.decode().then(()=>setLoaded(old=>new Set([...old,entry.id]))).catch(()=>{});}} onError={()=>setLoaded(old=>{const next=new Set(old);next.delete(entry.id);return next;})}/></a>})}
+      {candidates.map(entry=>{const index=visible.findIndex(a=>a.id===entry.id);const url=safePoster(entry.artwork?.url);return <a key={entry.id+url} href={href(entry)} className={'home-jacket '+(index<0?'home-jacket-pending':'home-jacket-'+index)+(featured?.id===entry.id?' home-jacket-selected':'')} tabIndex={index<0?-1:0} aria-hidden={index<0||undefined} aria-label={'Featured cover for '+entry.title} onMouseEnter={()=>setPreview(entry.id)} onMouseLeave={()=>setPreview(null)} onFocus={()=>setPreview(entry.id)} onBlur={()=>setPreview(null)} onClick={e=>open(e,entry)}><PosterImage url={url!} priority onLoaded={img=>{void img.decode().then(()=>setLoaded(old=>new Set([...old,entry.id]))).catch(()=>setFailedCovers(old=>new Set([...old,entry.id+':'+url])));}} onFailure={()=>setFailedCovers(old=>new Set([...old,entry.id+':'+url]))}/></a>})}
       {visible.length===0&&<div className="home-gallery-empty" aria-hidden="true"><img src="/branding/sun-dark.webp" alt=""/><span>TAIYOU'S</span><small>ANIME LIBRARY</small></div>}
       <span className="home-gallery-caption">{entries.length} {entries.length===1?'WORLD':'WORLDS'} · YOUR COLLECTION</span>
      </div>

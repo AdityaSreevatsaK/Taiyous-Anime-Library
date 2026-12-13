@@ -41,3 +41,5 @@ Cloudflare Pages exposes the public application shell, but no public catalogue o
 
 ## Verified release and residual risks
 See [release status](RELEASE_STATUS.md) for dated security evidence and [repository settings](REPOSITORY_SETTINGS.md) for confirmed branch protection. No publicly accessible owner-data path was identified in reviewed code and signed-out tests; this is not proof of absence of vulnerabilities. Edge resource exhaustion, account compromise, external artwork requests, backup/recovery and unreachable/deleted Git history remain risks. Full account settings, production owner login and recovery drills were not verified. No account-wide configuration was altered by PR #23.
+
+Cover loading remains native, allowlisted and no-referrer. The viewport admission queue does not add external fetch permissions, server-side proxying or persistent storage of private viewing records. Upstream providers still see requests for visible artwork; browser caching depends on their response headers.

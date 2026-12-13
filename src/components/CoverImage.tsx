@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {PosterImage} from './PosterImage';
 /** A locally rendered title jacket, not stored provider art. Also handles failed image requests. */
 export function TitleCover({title}:{title:string}){
   const variant=Array.from(title).reduce((sum,c)=>(sum*31+c.codePointAt(0)!)>>>0,0)%4;
@@ -15,6 +16,6 @@ export function TitleCover({title}:{title:string}){
 export function CoverImage({url,title,detail=false}:{url?:string;title:string;detail?:boolean}){
   const [failed,setFailed]=useState(false);
   if(!url||failed)return <TitleCover title={title}/>;
-  return <img src={url} alt={detail?title+' cover':''} className={detail?'detail-cover':'cover-image'}
-    loading={detail?'eager':'lazy'} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>;
+  return <PosterImage url={url} alt={detail?title+' cover':''} className={detail?'detail-cover':'cover-image'}
+    priority={detail} onFailure={()=>setFailed(true)}/>;
 }
