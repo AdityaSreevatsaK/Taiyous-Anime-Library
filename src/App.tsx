@@ -25,6 +25,8 @@ import {journalMode,pendingSignIn,rememberSignIn,clearSignIn,autoSignInAllowed,s
 import {EditorialHome} from './components/EditorialHome';
 import {displayScore} from './domain/displayScore';
 import {HeaderMenu,UiIcon} from './components/HeaderMenu';
+import {CloudConnection} from './components/CloudConnection';
+import {cloudPresentation} from './domain/cloudPresentation';
 import {seasonGuide,seasonCount} from './domain/seasonGuide';
 import {SeasonGuidePanel} from './components/SeasonGuide';
 import './styles.css';
@@ -313,7 +315,7 @@ export default function App() {
   if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{needsLogin&&new URLSearchParams(window.location.search).get('auth')==='signed-out'?'Signed out.':error || 'Opening your private library…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();startSignIn();}}}>Sign in with Hugging Face</a>}{error&&!needsLogin&&<button className="primary-action" onClick={()=>window.location.reload()}>Try again</button>}</header></main>;
   const metrics=libraryStats(snapshot);
   const {completed,watching,watchedTotal}=metrics;
-  const cloudStatus=needsLogin?'Sign-in required':!online?'Offline':saveConflict?'Conflict':error?'Needs attention':busy||enriching?'Saving':dirty?'Unsaved':'Connected';
+  const cloud=cloudPresentation({online,needsLogin,busy,enriching,dirty,saveConflict,error});
   const filtersActive=Boolean(query||statusFilter!=='all'||genreFilter!=='all'||coverFilter!=='all'||collectionFilter||favouritesOnly||romanceFilter!=='all'||endingFilter||rewatchFilter);
   const extraFiltersActive=Boolean(query||genreFilter!=='all'||coverFilter!=='all'||collectionFilter||romanceFilter!=='all'||endingFilter||rewatchFilter);
   function clearFilters(){openCatalogue({...defaultCatalogueView(),showArchived,sort,view,...(cloudMode?{statusFilter,favouritesOnly}:{})});}
@@ -326,7 +328,10 @@ export default function App() {
           <img className="brand-symbol" src="/branding/sun-dark.webp" width={32} height={32} alt=""/>
           <span className="compact-wordmark" aria-hidden="true"><strong>TAIYOU'S</strong><small>ANIME LIBRARY</small></span>
         </a>
-        {cloudMode?<HeaderMenu className="cloud-menu" label={'Cloud settings, '+cloudStatus.toLowerCase()} trigger={<span className="cloud-symbol"><UiIcon name="cloud"/><span className={'cloud-indicator '+(cloudStatus==='Connected'?'connected':cloudStatus==='Offline'||needsLogin||saveConflict||error?'disconnected':'pending')}/>{cloudStatus!=='Connected'&&<small>{cloudStatus}</small>}</span>}>{close=><><h2>Cloud library settings</h2><p>Connection: <strong>{cloudStatus}</strong></p><p>Signed in to your private journal with Hugging Face.</p><div className="header-menu-actions"><button type="button" disabled={busy||enriching||!dirty||!online} onClick={()=>void save()}>Save library</button><button type="button" disabled={busy||enriching||!online} onClick={()=>{close();void logout();}}>Sign out</button><button type="button" disabled={busy||enriching||!online} onClick={()=>{close();void logout(true);}}>Sign out all devices</button></div></>}</HeaderMenu>:<span className="demo-pill">{localMode?'Local journal · not signed in':'Synthetic demo'}</span>}
+        {cloudMode?<CloudConnection {...cloud}
+          canSave={!busy&&!enriching&&dirty&&online&&!needsLogin}
+          canSignOut={!busy&&!enriching&&online&&!needsLogin}
+          onSave={()=>void save()} onSignOut={allDevices=>void logout(allDevices)}/>:<span className="demo-pill">{localMode?'Local journal · not signed in':'Synthetic demo'}</span>}
         {cloudMode&&<label className="global-anime-search"><UiIcon name="search"/><span className="search-label">Search all anime</span><input type="search" aria-label="Search titles or aliases" placeholder="Search all anime…" autoComplete="off" value={query} maxLength={200} onChange={e=>globalSearch(e.target.value)}/>{query&&<button type="button" aria-label="Clear global search" onClick={()=>globalSearch('')}>×</button>}</label>}
       </div>
       <div className="headline"><h1>Taiyou’s <em>Anime Library</em></h1></div>

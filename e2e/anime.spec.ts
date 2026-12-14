@@ -449,7 +449,9 @@ test('offline edits stay in the open tab and save on reconnect',async({page})=>{
   await expect(page.getByText('Offline. Keep this tab open to retain unsaved edits.')).toBeVisible();
   await page.getByLabel('My rating',{exact:true}).selectOption('8');
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
-  await page.getByRole('button',{name:'Cloud settings, offline'}).click();
+  await page.getByRole('button',{name:'Cloud settings, disconnected'}).click();
+  await expect(page.locator('.cloud-menu .cloud-indicator')).toHaveClass('cloud-indicator disconnected');
+  await expect(page.locator('.cloud-menu .header-menu-panel')).toContainText('Unsaved changes');
   await expect(page.getByRole('button',{name:'Save library'})).toBeDisabled();
   await page.keyboard.press('Escape');
   expect(writes).toBe(0);
@@ -635,6 +637,11 @@ test('private catalogue rounds community scores, shows title jackets and keeps t
  await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Sign out',exact:true})).toHaveCount(0);
  const cloud=page.getByRole('button',{name:'Cloud settings, connected'});
+ await expect(cloud).toHaveCSS('width','42px');
+ await expect(cloud).toHaveCSS('height','42px');
+ await expect(cloud).toHaveCSS('border-radius','12px');
+ await expect(cloud.locator('.cloud-indicator')).toHaveCSS('width','6px');
+ await expect(cloud.locator('.cloud-indicator')).toHaveCSS('background-color','rgb(38, 216, 120)');
  await cloud.click();await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(cloud).toBeFocused();
  const master=page.getByRole('button',{name:'Master controls',exact:true});await master.click();await expect(page.getByRole('button',{name:'Export backup'})).toBeVisible();await page.getByRole('heading',{name:'All Anime',exact:true}).click();await expect(master).toHaveAttribute('aria-expanded','false');
  for(const width of [320,390,768,1280,1860]){
@@ -781,4 +788,35 @@ test('a background metadata revision does not block personal progress on the sam
  await expect.poll(()=>saved.revision).toBe(3);
  await expect(page.getByRole('heading',{name:'Recover unsaved changes'})).toHaveCount(0);
  expect(writes).toBe(2);
+});
+
+test('cloud connectivity remains fixed during an unconfirmed private write',async({page})=>{
+  const entry={kind:'anime',id:'cloud-presentation-fixture',title:'Fictional cloud control',aliases:[],genres:[],synopsis:'',seasons:[]};
+  let saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:[entry],progress:[],seasonAnnotations:[],collections:[]};
+  let releaseWrite!:()=>void;
+  const gate=new Promise<void>(resolve=>{releaseWrite=resolve;});
+  await page.route('**/api/library',async route=>{
+    if(route.request().method()==='PUT'){
+      await gate;
+      saved={...route.request().postDataJSON(),revision:saved.revision+1};
+    }
+    await route.fulfill({json:saved});
+  });
+  try{
+    await page.goto('/anime#anime=cloud-presentation-fixture');
+    const cloud=page.getByRole('button',{name:'Cloud settings, connected'});
+    await expect(cloud).toHaveCSS('width','42px');
+    await cloud.click();
+    await expect(page.locator('.cloud-menu .header-menu-panel')).toContainText('No pending changes');
+    await page.keyboard.press('Escape');
+    await page.getByLabel('My rating',{exact:true}).selectOption('8');
+    await cloud.click();
+    await expect(page.locator('.cloud-menu .header-menu-panel')).toContainText(/Unsaved changes|Saving or refreshing library/);
+    await expect(cloud).toHaveCSS('width','42px');
+    await expect(cloud.locator('.cloud-indicator')).toHaveClass('cloud-indicator connected');
+    await expect(page.locator('.cloud-menu .header-menu-panel')).toContainText('Saving or refreshing library');
+    await expect(cloud).toHaveCSS('height','42px');
+    releaseWrite();
+    await expect(page.locator('.cloud-menu .header-menu-panel')).toContainText('No pending changes');
+  }finally{releaseWrite();}
 });
