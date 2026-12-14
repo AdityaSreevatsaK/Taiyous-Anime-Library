@@ -519,8 +519,8 @@ export default function App() {
               <label>Personal Opinion
                 <textarea aria-label="Comment" rows={3} maxLength={2000} value={current.comment ?? ''} onChange={event => changeProgress(selected.id, state => updateAnnotations(state, { comment: event.target.value }, new Date().toISOString()))} placeholder="Your thoughts on this story…" />
               </label>
-              <TagEditor key={selected.id} tags={current.tags} availableTags={availableTags} linked={cloudMode} onBrowse={browseTag} onChange={tags=>changeProgress(selected.id,state=>updateAnnotations(state,{tags},now()),'Tags updated.')}/>
-              <CollectionPicker key={selected.id} groups={groups} selected={current.collectionIds} linked={cloudMode} onBrowse={browseCollection}
+              <TagEditor tags={current.tags} availableTags={availableTags} linked={cloudMode} onBrowse={browseTag} onChange={tags=>changeProgress(selected.id,state=>updateAnnotations(state,{tags},now()),'Tags updated.')}/>
+              <CollectionPicker groups={groups} selected={current.collectionIds} linked={cloudMode} onBrowse={browseCollection}
                 onToggle={(id,include)=>changeProgress(selected.id,state=>updateAnnotations(state,{collectionIds:include?[...state.collectionIds,id]:state.collectionIds.filter(cid=>cid!==id)},now()),'Collection updated.')}
                 onCreate={title=>perform(()=>saveCollection(snapshot,newId(),title),'Collection created.')}/>
             </div></details>

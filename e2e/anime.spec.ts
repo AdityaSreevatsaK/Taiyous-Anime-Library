@@ -51,13 +51,19 @@ test('specials can be toggled independently of regular episodes', async ({ page 
 });
 
 test('status filter, ratings and tags work with local-only demo state', async ({ page }) => {
+  const duplicateKeyWarnings:string[]=[];
+  page.on('console',message=>{if(/encountered two children with the same key/i.test(message.text()))duplicateKeyWarnings.push(message.text());});
   await page.goto('/?demo=1');
   await page.getByRole('link',{name:/The Azure Archive/}).click();
+  const tagEditor=page.locator('.detail-content .notes-section .tags-editor');
+  const collectionPicker=page.locator('.detail-content .notes-section .collection-picker');
+  await expect(tagEditor).toHaveCount(1);
+  await expect(collectionPicker).toHaveCount(1);
   await page.getByLabel('My rating',{exact:true}).selectOption('10');
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
   await page.getByText('Personal notes, tags & collections',{exact:true}).click();
-  const tagEditor=page.locator('.detail-content .notes-section .tags-editor');
   await expect(tagEditor).toHaveCount(1);
+  await expect(collectionPicker).toHaveCount(1);
   const tagInput=tagEditor.locator('input[type="text"][aria-label="Add personal tags"]');
   await expect(tagInput).toHaveCount(1);
   await expect(tagInput).toBeVisible();
@@ -66,7 +72,14 @@ test('status filter, ratings and tags work with local-only demo state', async ({
   await expect(page.getByRole('button',{name:'Remove tag Rewatch',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Remove tag Rewatch',exact:true}).click();
   await expect(page.getByRole('button',{name:'Remove tag Rewatch',exact:true})).toHaveCount(0);
+  await expect(tagEditor.getByRole('button',{name:'Remove tag Favourite',exact:true})).toBeVisible();
+  await expect(tagEditor.getByRole('button',{name:'Remove tag Comfort watch',exact:true})).toBeVisible();
+  await expect(tagEditor).toHaveCount(1);
+  await expect(collectionPicker).toHaveCount(1);
   await page.getByLabel('Watching status').selectOption('paused');
+  await expect(tagEditor).toHaveCount(1);
+  await expect(collectionPicker).toHaveCount(1);
+  expect(duplicateKeyWarnings).toEqual([]);
   await page.getByRole('button',{name:/Back to catalogue/}).click();
   await page.getByText('Filters and sorting').click();
   await page.getByLabel('Watch status').selectOption('paused');
