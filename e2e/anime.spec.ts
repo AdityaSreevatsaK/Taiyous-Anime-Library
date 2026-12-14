@@ -57,8 +57,10 @@ test('status filter, ratings and tags work with local-only demo state', async ({
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
   await page.getByText('Personal notes, tags & collections',{exact:true}).click();
   const tagEditor=page.locator('.detail-content .notes-section .tags-editor');
-  const tagInput=tagEditor.getByRole('combobox',{name:'Add personal tags',exact:true});
+  await expect(tagEditor).toHaveCount(1);
+  const tagInput=tagEditor.locator('input[type="text"][aria-label="Add personal tags"]');
   await expect(tagInput).toHaveCount(1);
+  await expect(tagInput).toBeVisible();
   await tagInput.fill('Rewatch, Favourite');
   await tagEditor.getByRole('button', { name: 'Add tags',exact:true }).click();
   await expect(page.getByRole('button',{name:'Remove tag Rewatch',exact:true})).toBeVisible();
@@ -380,7 +382,7 @@ test('detail links survive browser history and refresh and hide secondary contro
   await expect(page).toHaveURL(/#anime=anime%3Aazure-archive$/);
   await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
   await expect(page.getByLabel('My rating',{exact:true})).toBeVisible();
-  await expect(page.getByRole('combobox',{name:'Add personal tags',exact:true})).not.toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Add personal tags',exact:true})).not.toBeVisible();
   await expect(page.getByRole('button',{name:'Move to archive'})).not.toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();

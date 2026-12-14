@@ -542,3 +542,8 @@ footer a{color:var(--library-muted-text);text-decoration:none}footer a:hover{tex
 .editorial-detail .detail-return{margin-bottom:-10px}
 .private-shell .journal-announcement{background:color-mix(in srgb,var(--library-surface) 92%,transparent);border:1px solid var(--library-border);backdrop-filter:blur(8px);border-radius:10px;max-width:calc(100vw - 28px)}
 @media(max-width:750px){.filter-toggle{padding:7px 9px;font-size:11px}.private-shell .filter-panel .filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}}
+
+.tag-editor-label{display:block;margin-bottom:8px;color:var(--library-muted-text);font-size:12px;font-weight:700}
+.tag-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag-suggestions button{border:1px solid var(--library-border);border-radius:7px;background:var(--library-surface);color:var(--library-text);padding:7px 10px;font-size:12px;overflow-wrap:anywhere;max-width:100%;min-height:36px}
+.tag-suggestions button:hover{border-color:var(--library-accent)}
