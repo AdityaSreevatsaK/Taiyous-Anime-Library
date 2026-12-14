@@ -58,6 +58,9 @@ test('status filter, ratings and tags work with local-only demo state', async ({
   await page.getByText('Personal notes, tags & collections',{exact:true}).click();
   await page.getByLabel('Personal tags').fill('Rewatch, Favourite');
   await page.getByRole('button', { name: 'Add tags' }).click();
+  await expect(page.getByRole('button',{name:'Remove tag Rewatch',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Remove tag Rewatch',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Remove tag Rewatch',exact:true})).toHaveCount(0);
   await page.getByLabel('Watching status').selectOption('paused');
   await page.getByRole('button',{name:/Back to catalogue/}).click();
   await page.getByText('Filters and sorting').click();
@@ -173,7 +176,7 @@ test('private journal uses revision-aware transport without writing local browse
   await page.getByRole('button',{name:'+ Add anime',exact:true}).click();
   await page.getByLabel('Anime title',{exact:true}).fill('Cloud test franchise');
   await page.getByRole('button',{name:'Create anime',exact:true}).click();
-  await expect(page.getByRole('status').filter({hasText:'Saved to private cloud.'})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText:'Anime added.'})).toBeVisible();
   expect(stored.revision).toBe(1);
   await page.reload();
   await expect(page.getByRole('heading',{name:'Cloud test franchise',exact:true})).toBeVisible();
@@ -470,7 +473,7 @@ test('offline edits stay in the open tab and save on reconnect',async({page})=>{
   expect(writes).toBe(0);
   await page.context().setOffline(false);
   await expect.poll(()=>writes).toBe(1);
-  await expect(page.getByText('Saved to private cloud.')).toBeVisible();
+  await expect(page.getByText('Rating updated.')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('8');
 });

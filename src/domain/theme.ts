@@ -12,7 +12,8 @@ export function validTheme(value: unknown): LibraryTheme {
 export function initialTheme(): LibraryTheme {
   try { return validTheme(window.localStorage.getItem(KEY)); } catch { return 'charcoal'; }
 }
-export function applyTheme(theme: LibraryTheme) {
+export function applyTheme(theme: LibraryTheme, persist = true) {
   document.documentElement.dataset.theme = theme;
+  if(!persist)return;
   try { window.localStorage.setItem(KEY, theme); } catch { /* theme remains available for this tab */ }
 }
