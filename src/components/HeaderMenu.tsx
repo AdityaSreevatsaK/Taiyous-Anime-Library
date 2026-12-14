@@ -1,7 +1,8 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 /** Compact non-modal disclosure: native button, outside-click and Escape dismissal. */
 export function HeaderMenu({label,children,trigger,className='',disabled=false}:{label:string;children:(close:()=>void)=>ReactNode;trigger:ReactNode;className?:string;disabled?:boolean}){
   const [open,setOpen]=useState(false);
+  const panelId=useId();
   const root=useRef<HTMLDivElement>(null),button=useRef<HTMLButtonElement>(null);
   const close=()=>setOpen(false);
   useEffect(()=>{
@@ -12,8 +13,8 @@ export function HeaderMenu({label,children,trigger,className='',disabled=false}:
     return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);};
   },[open]);
   return <div className={'header-menu '+className} ref={root}>
-    <button type="button" ref={button} className="header-menu-trigger" aria-label={label} title={label} aria-expanded={open} disabled={disabled} onClick={()=>setOpen(v=>!v)}>{trigger}</button>
-    {open&&<div className="header-menu-panel" role="group" aria-label={label}>{children(close)}</div>}
+    <button type="button" ref={button} className="header-menu-trigger" aria-label={label} title={label} aria-expanded={open} aria-controls={open?panelId:undefined} disabled={disabled} onClick={()=>setOpen(v=>!v)}>{trigger}</button>
+    {open&&<div id={panelId} className="header-menu-panel" role="group" aria-label={label}>{children(close)}</div>}
   </div>;
 }
 export function UiIcon({name}:{name:'cloud'|'settings'|'search'|'grid'|'list'|'filter'|'sort'|'chevron'}){

@@ -7,17 +7,17 @@ A private, owner-authenticated anime catalogue and viewing journal built with Re
 ## Using the library
 
 - Desktop native scrollbars use a palette-aware glowing spine; touch, narrow screens and high-contrast settings retain system controls.
-- Home presents curated covers, watching titles, shelf counts, an editorial journal and genre/collection discovery. All Anime provides full-catalogue search, genre/sort controls, optional filters, grid/list layout and batches of 60 cards.
+- Home presents curated covers, watching titles, shelf counts, an editorial journal and genre/collection discovery. All Anime provides full-catalogue search, genre/sort controls, optional filters, grid/list layout and pages of up to 60 cards.
 - Existing sessions open the private journal; otherwise the app attempts Hugging Face sign-in once and offers a manual fallback. There is no public production demo.
 - Anime information presents an artwork-led hero, synopsis, details, provider season/episode counts and separate personal tracking. Missing or broken artwork uses a branded title jacket; community ratings display at most one decimal without changing stored values.
 - Watch status, personal ratings, favourites, notes, tags, collections, season annotations and explicitly watched episodes belong to the private journal. Provider counts never mark episodes watched.
-- Cloud settings contains manual save, sign out and sign out all devices. Master controls contains add anime, collection management, import/restore, archive, metadata maintenance and export backup.
+- Cloud settings contains manual save, sign out and sign out all devices. Master controls contains add anime, collection management, import/restore, archive, viewing statistics, metadata maintenance and export backup. Charcoal, Plum, Sage and Sepia are selectable device-local themes.
 - Changes autosave with revision guards. Independent concurrent edits reconcile automatically; overlapping conflicts preserve unsaved drafts for export or explicit reload. Offline private edits survive only in the open tab; export before closing or refreshing.
 - Import Excel/CSV through Import / restore; review the merged preview and resolve conflicts. JSON is the versioned backup format. Archive is reversible.
 
 ## Bookmarkable navigation
 
-Home (`/`), All Anime (`/all-anime`), Currently Watching (`/currently-watching`), Plan to Watch (`/plan-to-watch`), Completed (`/completed`), On Hold (`/on-hold`), Dropped (`/dropped`), Favourites (`/favourites`) and Archive (`/archived`) have native links. Genres (`/genres#genre=Fantasy`), collections (`/collections#collection=…`) and anime information (`/anime#anime=…&title=…`) support bookmarks, refresh, new tabs and Back/Forward. Personal search/filter values and opaque IDs stay in client-only fragments, not CDN request paths. Legacy private URLs and detail fragments remain compatible; OAuth restores validated destinations.
+Home (`/`), All Anime (`/all-anime`), Currently Watching (`/currently-watching`), Plan to Watch (`/plan-to-watch`), Completed (`/completed`), On Hold (`/on-hold`), Dropped (`/dropped`), Favourites (`/favourites`) and Archive (`/archived`) have native links. Genres (`/genres#genre=Fantasy`), collections (`/collections#collection=…`), tags (`/tags#tag=…`), viewing statistics (`/analytics`), metadata maintenance (`/maintenance`) and anime information (`/anime#anime=…&title=…`) support bookmarks, refresh, new tabs and Back/Forward. Personal search/filter values and opaque IDs stay in client-only fragments, not CDN request paths. Legacy private URLs and detail fragments remain compatible; OAuth restores validated destinations.
 
 ## Metadata and covers
 
@@ -43,6 +43,6 @@ Open `/?demo=1` on the localhost Vite development server for fictional in-memory
 
 ## Security and release
 
-Production is deployed from protected `master`. Required checks: `quality` and `Cloudflare Pages`. CI includes credential scans, a moderate+ dependency gate, unit/browser tests, synthetic benchmarks and exact deployed-asset/security verification. No personal records, secrets or plaintext backups belong in Git or public artefacts. See [security](docs/SECURITY.md), [repository settings](docs/REPOSITORY_SETTINGS.md) and [release evidence](docs/RELEASE_STATUS.md).
+Production is deployed from protected `master`. The required pre-merge check is `quality` under the production-only deployment policy; removing the legacy required `Cloudflare Pages` preview status is an owner settings task. Keep previews disabled. CI includes credential scans, a moderate+ dependency gate, unit/browser tests, synthetic benchmarks and exact locally built UI verification on PRs. Master pushes retain exact live deployed-asset/security verification. No personal records, secrets or plaintext backups belong in Git or public artefacts. See [security](docs/SECURITY.md), [repository settings](docs/REPOSITORY_SETTINGS.md) and [release evidence](docs/RELEASE_STATUS.md).
 
 For humans and AI agents: read [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [session handover](docs/SESSION_HANDOVER_PROMPT.md) before changes.

@@ -1,0 +1,38 @@
+/* Four independent library palettes; artwork-led heroes retain a dark editorial contrast island. */
+:root {
+  --library-background:#191d26;--library-surface:#242a36;--library-border:#394457;
+  --library-text:#edf0f7;--library-muted-text:#abb6c9;--library-soft:#363f50;
+  --library-pale:#2e3544;--library-control-border:#69778d;--library-accent:#91aedb;
+  --library-accent-ink:#151b26;--library-accent-muted:#7894bd;--library-accent-glow:#b5c9eb;
+  --library-error-text:#ffc4b7;--library-error-bg:#432d33;--library-error-border:#9e5f5d;
+  color-scheme:dark;
+}
+:root[data-theme="plum"] {
+  --library-background:#211b2a;--library-surface:#30273a;--library-border:#55465e;
+  --library-text:#f4eaf4;--library-muted-text:#c9b6cc;--library-soft:#493b53;
+  --library-pale:#403349;--library-control-border:#897592;--library-accent:#e2b3df;
+  --library-accent-ink:#291c2c;--library-accent-muted:#b889b4;--library-accent-glow:#f1cef0;
+}
+:root[data-theme="sage"] {
+  --library-background:#dce7d7;--library-surface:#f0f5eb;--library-border:#adbfaa;
+  --library-text:#263d30;--library-muted-text:#435d4a;--library-soft:#cedecb;
+  --library-pale:#e1ebdc;--library-control-border:#758b74;--library-accent:#42724e;
+  --library-accent-ink:#fff;--library-accent-muted:#527958;--library-accent-glow:#90b29a;
+  --library-error-text:#782c28;--library-error-bg:#f8e5df;--library-error-border:#a85950;
+  color-scheme:light;
+}
+:root[data-theme="sepia"] {
+  --library-background:#f1e9db;--library-surface:#faf2e5;--library-border:#e5d7c1;
+  --library-text:#403529;--library-muted-text:#6e5e4e;--library-soft:#ebdec9;
+  --library-pale:#f2e6d2;--library-control-border:#a18d73;--library-accent:#6b6381;
+  --library-accent-ink:#fff;--library-accent-muted:#857a99;--library-accent-glow:#bcafce;
+  --library-error-text:#782c28;--library-error-bg:#f8e5df;--library-error-border:#a85950;
+  color-scheme:light;
+}
+:root .editorial-detail .detail-hero,:root .anime-grand,:root .masthead:not(.private-topbar) {
+  --library-text:#f4efe7;--library-muted-text:#c1cbd8;--library-surface:#172536;
+  --library-background:#0e1724;--library-pale:#213248;--library-soft:#29394b;
+  --library-border:#43566b;--library-control-border:#69798d;--library-accent:#e7be81;
+  --library-accent-ink:#162232;--library-accent-muted:#b48b54;--library-accent-glow:#f2c57b;
+  color-scheme:dark;color:var(--library-text);
+}

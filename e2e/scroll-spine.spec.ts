@@ -23,8 +23,8 @@ test('native scroll spine follows palette tokens across routes and nested scroll
     };
   });
   const initial=await readSpine();
-  expect(initial.thumb).toBe('#b48b54');
-  expect(initial.track).toBe('#0e1724');
+  expect(initial.thumb).toBe('#7894bd');
+  expect(initial.track).toBe('#191d26');
   // Modern desktop Chromium exposes native scrollbar pseudo-element computed styles.
   if(browserName==='chromium' && initial.fine){
     expect(initial.width).toBe('18px');
@@ -33,7 +33,7 @@ test('native scroll spine follows palette tokens across routes and nested scroll
     expect(initial.colour).toBe('auto');
   }
   if(browserName==='firefox' && initial.fine && initial.standard){
-    expect(initial.colour).toBe('rgb(180, 139, 84) rgb(14, 23, 36)');
+    expect(initial.colour).toBe('rgb(120, 148, 189) rgb(25, 29, 38)');
     expect(initial.nativeWidth).toBe('auto');
   }
   await page.getByRole('link',{name:/The Clockwork Garden/}).click();
