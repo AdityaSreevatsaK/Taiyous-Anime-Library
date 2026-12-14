@@ -13,6 +13,9 @@ describe('bookmarkable private routes',()=>{
    expect(readCatalogueView(url.pathname,url.hash)).toEqual(view);
    expect(genreUrl('Fantasy & adventure')).toBe('/genres#genre=Fantasy+%26+adventure');
    expect(collectionUrl('collection:one')).toBe('/collections#collection=collection%3Aone');
+   const tagged={...defaultCatalogueView(),tagFilter:'Private tag',page:3};
+   const taggedUrl=new URL(catalogueUrl(tagged),'https://example.test');expect(taggedUrl.pathname).toBe('/tags');expect(taggedUrl.search).toBe('');expect(readCatalogueView(taggedUrl.pathname,taggedUrl.hash)).toEqual(tagged);
+   expect(canonicalJournalUrl('/analytics','')).toBe('/analytics');expect(canonicalJournalUrl('/maintenance','')).toBe('/maintenance');
  });
  it('uses stable IDs and readable labels without transmitting titles or IDs',()=>{
    const url=new URL(detailUrl('anime:one & two','Kimi no 名は。'), 'https://example.test');

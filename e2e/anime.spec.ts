@@ -56,8 +56,8 @@ test('status filter, ratings and tags work with local-only demo state', async ({
   await page.getByLabel('My rating',{exact:true}).selectOption('10');
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
   await page.getByText('Personal notes, tags & collections',{exact:true}).click();
-  await page.getByLabel('Personal tags (comma-separated)').fill('Rewatch, Favourite');
-  await page.getByRole('button', { name: 'Save tags' }).click();
+  await page.getByLabel('Personal tags').fill('Rewatch, Favourite');
+  await page.getByRole('button', { name: 'Add tags' }).click();
   await page.getByLabel('Watching status').selectOption('paused');
   await page.getByRole('button',{name:/Back to catalogue/}).click();
   await page.getByText('Filters and sorting').click();
@@ -278,12 +278,16 @@ test('enrichment saves each match, resumes after a pause and keeps uncertain tit
   });
   await page.route('**/api/metadata/detail',r=>r.fulfill({json:{result:{...hit,communityRating:7,listedEpisodeCount:3}}}));
   await page.goto('/all-anime?private=1');
+  await page.getByRole('button',{name:'Master controls'}).click();
+  await page.getByRole('button',{name:'Metadata and cover maintenance'}).click();
   await page.getByText('Enrich library metadata',{exact:true}).click();
   await page.getByRole('button',{name:/Enrich remaining/}).click();
   await expect.poll(()=>saved.revision).toBe(4);
   await page.getByRole('button',{name:'Pause enrichment'}).click();
   paused=true;
   await page.reload();
+  await page.getByRole('button',{name:'Master controls'}).click();
+  await page.getByRole('button',{name:'Metadata and cover maintenance'}).click();
   await page.getByText('Enrich library metadata',{exact:true}).click();
   await page.getByRole('button',{name:'Enrich remaining library (1)'}).click();
   await expect(page.getByText('Library enrichment complete.')).toBeVisible();
@@ -312,6 +316,8 @@ test('recheck resolves a qualified film without changing its journal or querying
   const records=['TV','MOVIE'].map((format,id)=>({id,format,title:'Copper Sea',studios:[],aliases:[],related:[]}));
   await page.route('**/reference/*.gz',r=>r.fulfill({body:gzipSync(JSON.stringify(records))}));
   await page.goto('/all-anime?private=1');
+  await page.getByRole('button',{name:'Master controls'}).click();
+  await page.getByRole('button',{name:'Metadata and cover maintenance'}).click();
   await page.getByText(/Enrich library metadata/).click();
   await page.getByText('Review uncertain matches').click();
   await page.getByRole('button',{name:'Recheck unresolved titles'}).click();
@@ -348,9 +354,12 @@ test('missing cover recovery uses the selected TV reference and saves only eligi
   await page.route('**/api/metadata/detail',r=>r.fulfill({json:{result:{...hit,listedEpisodeCount:12}}}));
   await page.route(poster,r=>r.fulfill({status:404}));
   await page.goto('/all-anime?private=1');
+  await page.getByRole('button',{name:'Master controls'}).click();
+  await page.getByRole('button',{name:'Metadata and cover maintenance'}).click();
   await page.getByText('Enrich library metadata',{exact:true}).click();
   await page.getByRole('button',{name:'Find missing covers'}).click();
   await expect(page.getByText('1 of 2 active titles have a linked cover.')).toBeVisible();
+  await page.getByRole('link',{name:/All Anime/}).click();
   await page.getByText('Filters and sorting').click();
   await page.getByLabel('Cover artwork').selectOption('missing');
   await expect(page.getByRole('link',{name:/Open Fictional Film/})).toBeVisible();
@@ -365,7 +374,7 @@ test('detail links survive browser history and refresh and hide secondary contro
   await expect(page).toHaveURL(/#anime=anime%3Aazure-archive$/);
   await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
   await expect(page.getByLabel('My rating',{exact:true})).toBeVisible();
-  await expect(page.getByLabel('Personal tags (comma-separated)')).not.toBeVisible();
+  await expect(page.getByLabel('Personal tags')).not.toBeVisible();
   await expect(page.getByRole('button',{name:'Move to archive'})).not.toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();
@@ -403,10 +412,14 @@ test('large catalogues render a bounded batch and search all titles',async({page
   await page.route('**/api/library',route=>route.fulfill({json:saved}));
   await page.goto('/all-anime?private=1');
   await expect(page.locator('.series-card')).toHaveCount(60);
-  await expect(page.getByText('60 of 125 shown')).toBeVisible();
-  await page.getByRole('button',{name:'Show more anime (65 remaining)'}).click();
-  await expect(page.locator('.series-card')).toHaveCount(120);
-  await expect(page.getByRole('link',{name:/Fictional 060/})).toBeFocused();
+  await expect(page.getByText('1–60 of 125 anime')).toBeVisible();
+  await page.getByRole('button',{name:'Next page'}).click();
+  await expect(page.locator('.series-card')).toHaveCount(60);
+  await expect(page.getByRole('link',{name:/Fictional 060/})).toBeVisible();
+  await expect(page).toHaveURL(/#page=2$/);
+  await page.getByRole('button',{name:'Next page'}).click();
+  await expect(page.locator('.series-card')).toHaveCount(5);
+  await page.goBack();await expect(page.locator('.series-card')).toHaveCount(60);
   await page.getByRole('searchbox').fill('Fictional 124');
   await expect(page.locator('.series-card')).toHaveCount(1);
   await expect(page.getByRole('link',{name:/Fictional 124/})).toBeVisible();
@@ -819,4 +832,25 @@ test('cloud connectivity remains fixed during an unconfirmed private write',asyn
     releaseWrite();
     await expect(page.locator('.cloud-menu .header-menu-panel')).toContainText('No pending changes');
   }finally{releaseWrite();}
+});
+
+
+test('private themes and management views remain separate from browsing',async({page})=>{
+ await page.route('**/api/library',r=>r.fulfill({json:{schemaVersion:1,mediaKind:'anime',revision:1,entries:[],progress:[],collections:[],seasonAnnotations:[]}}));
+ await page.goto('/all-anime');
+ await expect(page.getByText('Enrich library metadata',{exact:true})).not.toBeVisible();
+ await expect(page.getByText('Detailed viewing statistics',{exact:true})).not.toBeVisible();
+ for(const name of ['Plum','Sage','Sepia','Charcoal']){
+  await page.getByRole('button',{name:/Choose colour theme/}).click();
+  await page.getByRole('button',{name:'Use '+name+' theme'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme',name.toLowerCase());
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await page.getByRole('button',{name:/Choose colour theme/}).click();await page.getByRole('button',{name:'Use Sage theme'}).click();
+ await page.reload();await expect(page.locator('html')).toHaveAttribute('data-theme','sage');
+ await page.getByRole('button',{name:'Master controls'}).click();await page.getByRole('button',{name:'Analytics',exact:true}).click();
+ await expect(page).toHaveURL(/\/analytics$/);await expect(page.getByRole('heading',{name:'Viewing statistics'})).toBeVisible();
+ await page.getByRole('button',{name:'Master controls'}).click();await page.getByRole('button',{name:'Metadata and cover maintenance'}).click();
+ await expect(page).toHaveURL(/\/maintenance$/);await expect(page.getByRole('heading',{name:'Metadata and cover maintenance'})).toBeVisible();
+ await page.goBack();await expect(page.getByRole('heading',{name:'Viewing statistics'})).toBeVisible();
 });
