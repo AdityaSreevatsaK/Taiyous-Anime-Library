@@ -378,7 +378,7 @@ body { background: radial-gradient(ellipse at top right,var(--library-pale),tran
 .private-shell .master-menu{margin-left:auto}
 .private-shell .master-menu .header-menu-trigger{border:1px solid var(--library-control-border);border-radius:7px;min-height:38px;color:var(--library-accent);padding:7px 11px;margin:6px 0}
 .private-shell .master-menu .header-menu-trigger svg{width:16px;height:16px;flex:none}
-.master-menu .header-menu-panel{left:auto;right:0}
+.master-menu .header-menu-panel{left:auto;right:0;max-height:67dvh;overflow:auto}
 .private-shell .global-anime-search{gap:9px;padding:0 10px;background:var(--library-background);border:1px solid var(--library-control-border);border-radius:7px;color:var(--library-muted-text)}
 .global-anime-search>svg{flex:none;width:17px;height:17px}
 .private-shell .global-anime-search input{border:0;background:transparent;padding:7px 0;min-height:40px}
@@ -500,7 +500,6 @@ img[data-cover-waiting]{visibility:hidden}
 .private-shell .browse-menu .header-menu-trigger{min-height:40px;padding:7px 9px;color:var(--library-text)}
 .private-shell .browse-menu .header-menu-panel{left:auto;right:0}
 .private-shell .tags-menu{margin-left:auto}
-.private-shell .master-menu{margin-left:0}
 .browse-menu-items{display:grid;gap:3px;max-height:45dvh;overflow:auto}
 .browse-menu-items a{display:block;padding:9px;color:var(--library-text);text-decoration:none;border-radius:6px;overflow-wrap:anywhere}
 .browse-menu-items a:hover{background:var(--library-pale)}
@@ -521,7 +520,7 @@ img[data-cover-waiting]{visibility:hidden}
 footer a{color:var(--library-muted-text);text-decoration:none}footer a:hover{text-decoration:underline}
 .editorial-detail .progress-panel{padding-block:15px}.editorial-detail .progress-panel h3{font-size:22px;margin-bottom:9px}
 .editorial-detail .progress-panel p{margin-bottom:0}.editorial-detail .favourite-action span{font-size:18px;vertical-align:middle}
-@media(max-width:800px){.private-shell .browse-menu .header-menu-panel,.theme-menu .header-menu-panel{position:fixed;top:72px;left:12px;right:12px;width:auto;max-height:calc(100dvh - 84px);overflow:auto}.private-shell .tags-menu{margin-left:0}.theme-current{display:none}}
+@media(max-width:800px){.private-shell .browse-menu .header-menu-panel,.private-shell .master-menu .header-menu-panel,.theme-menu .header-menu-panel{position:fixed;top:72px;left:12px;right:12px;width:auto;max-height:calc(100dvh - 84px);overflow:auto}.private-shell .tags-menu{margin-left:0}.theme-current{display:none}}
 @media(max-width:750px){.private-shell .topline .theme-menu{order:0}.private-shell .global-anime-search{order:1}.private-shell .cloud-menu{margin-left:auto}}
 
 /* Advanced filters remain below their stable toolbar trigger. */

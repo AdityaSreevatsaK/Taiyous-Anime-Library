@@ -56,8 +56,11 @@ test('status filter, ratings and tags work with local-only demo state', async ({
   await page.getByLabel('My rating',{exact:true}).selectOption('10');
   await expect(page.getByLabel('My rating',{exact:true})).toHaveValue('10');
   await page.getByText('Personal notes, tags & collections',{exact:true}).click();
-  await page.getByLabel('Personal tags').fill('Rewatch, Favourite');
-  await page.getByRole('button', { name: 'Add tags' }).click();
+  const tagEditor=page.locator('.detail-content .notes-section .tags-editor');
+  const tagInput=tagEditor.getByRole('combobox',{name:'Add personal tags',exact:true});
+  await expect(tagInput).toHaveCount(1);
+  await tagInput.fill('Rewatch, Favourite');
+  await tagEditor.getByRole('button', { name: 'Add tags',exact:true }).click();
   await expect(page.getByRole('button',{name:'Remove tag Rewatch',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Remove tag Rewatch',exact:true}).click();
   await expect(page.getByRole('button',{name:'Remove tag Rewatch',exact:true})).toHaveCount(0);
@@ -377,7 +380,7 @@ test('detail links survive browser history and refresh and hide secondary contro
   await expect(page).toHaveURL(/#anime=anime%3Aazure-archive$/);
   await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeVisible();
   await expect(page.getByLabel('My rating',{exact:true})).toBeVisible();
-  await expect(page.getByLabel('Personal tags')).not.toBeVisible();
+  await expect(page.getByRole('combobox',{name:'Add personal tags',exact:true})).not.toBeVisible();
   await expect(page.getByRole('button',{name:'Move to archive'})).not.toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();
@@ -438,7 +441,8 @@ test('detail wordmark, genre browsing and keyboard skip preserve catalogue navig
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeFocused();
   await page.getByRole('link',{name:/The Azure Archive/}).click();
   await expect(page.getByRole('heading',{name:'The Azure Archive',exact:true})).toBeFocused();
-  await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCSS('color','rgb(244, 239, 231)');
+  const themeText=await page.locator('html').evaluate(root=>{const sample=document.createElement('span');sample.style.color='var(--library-text)';root.append(sample);const color=getComputedStyle(sample).color;sample.remove();return color;});
+  await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCSS('color',themeText);
   await expect(page.getByRole('link',{name:"Taiyou's Anime Library catalogue"})).toHaveAttribute('href','/?demo=1');
   await page.getByRole('button',{name:'Browse Fantasy anime'}).click();
   await expect(page.getByRole('link',{name:/The Azure Archive/})).toBeVisible();
@@ -659,7 +663,11 @@ test('private catalogue rounds community scores, shows title jackets and keeps t
  await expect(cloud.locator('.cloud-indicator')).toHaveCSS('width','6px');
  await expect(cloud.locator('.cloud-indicator')).toHaveCSS('background-color','rgb(38, 216, 120)');
  await cloud.click();await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(cloud).toBeFocused();
- const master=page.getByRole('button',{name:'Master controls',exact:true});await master.click();await expect(page.getByRole('button',{name:'Export backup'})).toBeVisible();await page.getByRole('heading',{name:'All Anime',exact:true}).click();await expect(master).toHaveAttribute('aria-expanded','false');
+ const master=page.getByRole('button',{name:'Master controls',exact:true});await master.click();await expect(page.getByRole('button',{name:'Export backup'})).toBeVisible();
+ // Click an unobscured element outside the disclosure; an overlay may intentionally cover the heading.
+ await page.getByRole('searchbox',{name:'Search titles or aliases'}).click();await expect(master).toHaveAttribute('aria-expanded','false');
+ await expect(page.getByRole('heading',{name:'All Anime',exact:true})).toBeVisible();
+ await master.click();await expect(page.getByRole('button',{name:'Export backup'})).toBeVisible();await page.keyboard.press('Escape');await expect(master).toBeFocused();
  for(const width of [320,390,768,1280,1860]){
    await page.setViewportSize({width,height:900});
    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

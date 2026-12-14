@@ -9,7 +9,7 @@ export function TagEditor({tags,availableTags,onChange,onBrowse,linked}:{tags:st
   const next=[...tags];
   for(const tag of additions){if(!keys.has(key(tag))&&tag.length<=500&&next.length<500){keys.add(key(tag));next.push(tag);}}
   return <div className="tags-editor">
-    <label htmlFor={id}>Personal tags</label>
+    <label htmlFor={id}>Add personal tags</label>
     <div className="personal-tag-list">{tags.map((tag,index)=><span key={index+':'+tag} className="personal-tag-chip">
       {linked?<a href={tagUrl(tag)} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onBrowse(tag);}}}>{tag}</a>:<button type="button" onClick={()=>onBrowse(tag)}>{tag}</button>}
       <button type="button" aria-label={'Remove tag '+tag} onClick={()=>onChange(tags.filter((_,i)=>i!==index))}>×</button>
