@@ -9,7 +9,7 @@ Use Node 22+; CI uses Ubuntu 24.04 and pinned actions. Run `npm ci`, `npm run ty
 3. Build, Gitleaks dist scan and public-build file policy.
 4. Full Chromium browser tests plus targeted native scroll-spine regression on Firefox and WebKit (Playwright's engine, not a physical Safari device).
 5. Same-repository PR: exact-base synthetic benchmark. Both builds open /all-anime. Three alternating cold trials on 200 fictional records under equal network conditions; compare first cards, scores and reference bytes. No live latency claims.
-6. Same-repository PR/master push: exact Pages HTML, JS/CSS and favicon comparison, route shells, header/security checks and screenshot evidence at 320/390/768/960/1280/1860px. A provider timeout or mismatched assets fails verification. Readiness deadline 12 minutes, job bound 20 minutes.
+6. PR: `node scripts/verify-pages.mjs --local-build` serves the exact production bundle on loopback, compares HTML, JS/CSS and favicon hashes, verifies private-only entry with mocked API, captures synthetic responsive screenshots at 320/390/768/960/1280/1860px and checks four themes and management destinations at 390/1860px. No Cloudflare preview deployment, credentials or live edge probes. Master push: `node scripts/verify-pages.mjs` verifies exact production Pages assets, route shells, live response/security headers and signed-out API rejection, then repeats the visual checks. A provider timeout or asset mismatch fails production verification. Production readiness deadline 12 minutes, job bound 20 minutes.
 7. Upload synthetic evidence only, retention 7 days; overwrite on rerun.
 8. Master push only: check presence of four enrichment secrets, never values.
 
@@ -20,12 +20,12 @@ Use Node 22+; CI uses Ubuntu 24.04 and pinned actions. Run `npm ci`, `npm run ty
 - Mocked OAuth state/PKCE, owner identity, expired/invalid sessions, one-time attempts, origin/fetch-metadata rejection, rate windows and all-device revocation. Live probes are unauthenticated or malformed and non-mutating; no flooding.
 - Private-only entry including legacy flags, direct bookmarks, filter/shelf/collection routes, Back/Forward, refresh, new tabs, OAuth return, sign-out fallback.
 - Autosave durability and conflict draft recovery, simulated offline/reconnect, stale visibility refresh protection, manual save.
-- Editorial home/detail, 60-card batch and full-library search, score rounding, missing/broken title jackets, favicon, compact controls and clickable disclosure layering; keyboard, focus, overflow and six responsive deployed widths.
+- Editorial home/detail, 60-card batch and full-library search, score rounding, missing/broken title jackets, favicon, compact controls and clickable disclosure layering; keyboard, focus, overflow and six responsive built-app widths, repeated on deployed production.
 - Provider identity, uncertain matches, rate-limit pause/resume, metadata-only checkpointing, archive exclusion, season guide counts and reviewed franchise corrections; never infer tracked episodes.
 
 ## Release and acceptance
 
-Both required checks must pass before squash merge. Verify exact master deployment and record actual CI results. Review synthetic screenshot artefacts for UI changes. Latest dated evidence is [release status](RELEASE_STATUS.md); [18 November record](VALIDATION_STATUS_2026-11-18.md) is historical only. Actual owner sign-in, real-device/manual assistive-technology review, live cross-device reconciliation, backup recovery and account/edge controls are not proven by synthetic tests. See issue #15 and security runbook. Do not mark unrun tests passed.
+The GitHub Actions `quality` check must pass before squash merge. With preview deployments disabled, the owner must remove only the obsolete `Cloudflare Pages` pre-merge status requirement; retain the branch protection rule, `quality` and other safeguards. Verify exact master deployment after merge and record actual CI results. Review synthetic screenshot artefacts for UI changes. Latest dated evidence is [release status](RELEASE_STATUS.md); [18 November record](VALIDATION_STATUS_2026-11-18.md) is historical only. Actual owner sign-in, real-device/manual assistive-technology review, live cross-device reconciliation, backup recovery and account/edge controls are not proven by synthetic tests. See issue #15 and security runbook. Do not mark unrun tests passed.
 
 Concurrent-save regression: three-way merge by stable record keys, independent title and metadata changes, deletions, archive membership, overlapping conflicts, invalid cross-record references, bounded CAS retries and strict full restores. Browser fixtures exercise concurrent different-title saves and true conflicts; existing stale-read and repeated-409 recovery tests remain.
 

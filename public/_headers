@@ -30,3 +30,9 @@
   Cache-Control: no-store
 /anime
   Cache-Control: no-store
+/tags
+  Cache-Control: no-store
+/analytics
+  Cache-Control: no-store
+/maintenance
+  Cache-Control: no-store
