@@ -27,11 +27,10 @@ import {displayScore} from './domain/displayScore';
 import {HeaderMenu,UiIcon} from './components/HeaderMenu';
 import {CloudConnection} from './components/CloudConnection';
 import {ThemeSelector} from './components/ThemeSelector';
-import {CataloguePagination} from './components/CataloguePagination';
+import {SiteFooter} from './components/SiteFooter';
 import {LibraryAnalytics} from './components/LibraryAnalytics';
 import {TagEditor} from './components/TagEditor';
 import {CollectionPicker} from './components/CollectionPicker';
-import {cataloguePage} from './domain/cataloguePage';
 import {ratingSummary} from './domain/ratings';
 import {initialTheme,applyTheme,type LibraryTheme} from './domain/theme';
 import {cloudPresentation} from './domain/cloudPresentation';
@@ -271,7 +270,6 @@ export default function App() {
     .sort((a,b) => sort === 'rating' ? (progressFor(progress,b).rating ?? 0) - (progressFor(progress,a).rating ?? 0) || a.title.localeCompare(b.title)
       : sort === 'recent' ? progressFor(progress,b).updatedAt.localeCompare(progressFor(progress,a).updatedAt) || a.title.localeCompare(b.title)
       : a.title.localeCompare(b.title)),[catalogue,searchIds,coverFilter,statusFilter,genreFilter,progress,collectionFilter,tagFilter,favouritesOnly,romanceFilter,endingFilter,rewatchFilter,sort]);
-  const paging=cataloguePage(matches.length,filters.page);
   const selected = allEntries.find(item => item.id === selectedId);
   const current = selected ? progressFor(progress, selected) : undefined;
   const summary = selected && current ? summariseProgress(selected, current) : undefined;
@@ -302,8 +300,7 @@ export default function App() {
     }else{setUrl(animeRoute(window.location.pathname,window.location.search,''),replace);setFilters(next);}
     setSelectedId('');setCatalogueOpen(true);setManagement(null);
   }
-  function changeFilters(patch:Partial<CatalogueView>,replace=false){openCatalogue({...filters,page:1,...patch},replace);}
-  function goPage(page:number){if(page===paging.page)return;openCatalogue({...filters,page});requestAnimationFrame(()=>{window.scrollTo({top:0,behavior:'instant'});document.getElementById('catalogue-heading')?.focus({preventScroll:true});});}
+  function changeFilters(patch:Partial<CatalogueView>,replace=false){openCatalogue({...filters,...patch},replace);}
   function navigateTo(id:string,title?:string){
     if(!id){openCatalogue();return;}
     setUrl(cloudMode?detailUrl(id,title??allEntries.find(a=>a.id===id)?.title):animeRoute(window.location.pathname,window.location.search,id));
@@ -401,7 +398,7 @@ export default function App() {
     {management==='analytics'&&<LibraryAnalytics total={activeEntries.length} metrics={metrics}/>}
     <div className="workspace" hidden={homeOpen||Boolean(management)}>
       {!homeOpen&&!management&&<section hidden={detailOpen} className="catalogue" aria-labelledby="catalogue-heading">
-        <div className="section-heading"><div><h2 tabIndex={-1} id="catalogue-heading">{cloudMode?catalogueHeading:'Browse your catalogue'}</h2></div><span className="count" aria-live="polite">{paging.pages>1?`${paging.start+1}–${paging.end} of ${matches.length} anime`:`${matches.length} anime`}</span></div>
+        <div className="section-heading"><div><h2 tabIndex={-1} id="catalogue-heading">{cloudMode?catalogueHeading:'Browse your catalogue'}</h2></div><span className="count" aria-live="polite">{`${matches.length} anime`}</span></div>
         <div className="browse-tools">
           {cloudMode&&<div className="primary-filters"><label className="compact-filter"><UiIcon name="filter"/><select aria-label="Genre" value={genreFilter} onChange={e=>changeFilters({genreFilter:e.target.value})}><option value="all">All genres</option>{genres.map(genre=><option value={genre} key={genre}>{genre}</option>)}</select></label><label className="compact-filter"><UiIcon name="sort"/><select aria-label="Sort by" value={sort} onChange={e=>changeFilters({sort:e.target.value})}><option value="title">Title A–Z</option><option value="rating">My rating</option><option value="recent">Recently updated</option></select></label></div>}
           <div className="view-toggle" aria-label="Catalogue layout">{(['grid','list'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>changeFilters({view:mode})}>{cloudMode&&<UiIcon name={mode}/>}<span>{mode==='grid'?'Grid':'List'}</span></button>)}</div>
@@ -433,7 +430,7 @@ export default function App() {
         </div>
         </div></div>
         {matches.length ? <ul className={'cards cards-'+view}>
-          {matches.slice(paging.start,paging.end).map((item) => {
+          {matches.map((item) => {
             const state = progressFor(progress, item);
             const row=item.reference202627===undefined?undefined:reference?.records[item.reference202627];
             const posterTheme=item.id==='anime:azure-archive'?0:item.id==='anime:clockwork-garden'?1:item.id==='anime:amber-journey'?2:Array.from(item.title).reduce((sum,c)=>sum+c.charCodeAt(0),0)%3;
@@ -457,7 +454,6 @@ export default function App() {
             </li>;
           })}
         </ul> : <p className="empty" role="status">{catalogue.length?'No anime match those filters. Try a different title, genre or status.':showArchived?'No archived anime.':'Your catalogue is empty. Add an anime or import your workbook to get started.'}</p>}
-        <CataloguePagination {...paging} onPage={goPage}/>
       </section>}
 
       <section hidden={!detailOpen} className="detail" aria-labelledby="detail-heading">
@@ -605,6 +601,6 @@ export default function App() {
       } catch(e){setSaveConflict(e instanceof RevisionConflict);setNeedsLogin(e instanceof SignInRequired);throw e;}
     }}/>}
     </div>
-    <footer>{cloudMode?<a href="https://taiyous-shared-core.pages.dev/" rel="noreferrer">Back to Taiyou Hub</a>:localMode?'Local development journal · Automatic device saves · No cloud connection':'Synthetic development journal'}</footer>
+    {cloudMode?<SiteFooter/>:<footer>{localMode?'Local development journal · Automatic device saves · No cloud connection':'Synthetic development journal'}</footer>}
   </main>;
 }

@@ -503,10 +503,6 @@ img[data-cover-waiting]{visibility:hidden}
 .browse-menu-items{display:grid;gap:3px;max-height:45dvh;overflow:auto}
 .browse-menu-items a{display:block;padding:9px;color:var(--library-text);text-decoration:none;border-radius:6px;overflow-wrap:anywhere}
 .browse-menu-items a:hover{background:var(--library-pale)}
-.catalogue-pagination{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin:24px 0}
-.pagination-item{display:inline-flex;align-items:center;gap:6px}
-.catalogue-pagination button{min-width:42px;min-height:42px;padding:7px 10px;border:1px solid var(--library-border);border-radius:8px;background:var(--library-surface);color:var(--library-text)}
-.catalogue-pagination button[aria-current=page]{background:var(--library-accent);color:var(--library-accent-ink);border-color:var(--library-accent)}
 .management-page{margin:24px 0;min-width:0}
 .management-page h2{font:500 clamp(27px,3vw,40px)/1.2 Georgia,serif;margin:0 0 16px}
 .management-note{font-size:13px;color:var(--library-muted-text);line-height:1.6}
@@ -547,3 +543,11 @@ footer a{color:var(--library-muted-text);text-decoration:none}footer a:hover{tex
 .tag-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tag-suggestions button{border:1px solid var(--library-border);border-radius:7px;background:var(--library-surface);color:var(--library-text);padding:7px 10px;font-size:12px;overflow-wrap:anywhere;max-width:100%;min-height:36px}
 .tag-suggestions button:hover{border-color:var(--library-accent)}
+
+/* Quiet, theme-aware site credit matching the Novel Library footer hierarchy. */
+.private-shell .site-credit-footer{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;max-width:1400px;margin:20px auto 0;padding:20px 15px max(25px,env(safe-area-inset-bottom));border-top:1px solid var(--library-border);color:var(--library-muted-text);font:500 11px/1.5 Inter,"Segoe UI",sans-serif;text-align:center;letter-spacing:.01em}
+.site-credit-footer .site-hub-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 14px;border:1px solid var(--library-border);border-radius:9px;background:var(--library-surface);color:var(--library-text);text-decoration:none;font-size:12px;font-weight:650}
+.site-credit-footer .site-hub-link:hover{background:var(--library-pale);border-color:var(--library-accent);text-decoration:none}
+.site-credit-footer .site-hub-link:focus-visible{outline:2px solid var(--library-accent);outline-offset:3px}
+.site-credit-footer .site-credit-text{flex:0 0 100%}
+@media(max-width:700px){.private-shell .site-credit-footer{margin-top:14px;padding:17px 18px max(30px,env(safe-area-inset-bottom));font-size:10px}}

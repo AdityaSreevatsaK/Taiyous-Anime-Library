@@ -1,7 +1,7 @@
 import {expect,test} from '@playwright/test';
 const origin='https://static.tvmaze.com';
-const entries=Array.from({length:60},(_,i)=>({
- kind:'anime',id:'cover-'+i,title:'Fictional title '+String(i).padStart(2,'0'),
+const entries=Array.from({length:125},(_,i)=>({
+ kind:'anime',id:'cover-'+i,title:'Fictional title '+String(i).padStart(3,'0'),
  aliases:[],genres:['Fantasy'],synopsis:'',seasons:[],
  artwork:{url:origin+'/uploads/images/medium_portrait/fixture/'+i+'.jpg',source:'TVmaze',licence:'Test',attribution:'Test'},
  metadataSources:[{provider:'tvmaze',externalId:i+1,retrievedAt:'2026-01-01',communityRating:8}],
@@ -22,14 +22,14 @@ test('catalogue requests only viewport covers, not per-title metadata',async({pa
  });
  try{
    await page.goto('/all-anime');
-   await expect(page.locator('.series-card')).toHaveCount(60);
+   await expect(page.locator('.series-card')).toHaveCount(125);
    await expect.poll(()=>calls.length).toBeGreaterThan(0);
    expect(calls.length).toBeLessThanOrEqual(4);
-   expect(calls).not.toContain(entries[59]!.artwork.url);
+   expect(calls).not.toContain(entries[124]!.artwork.url);
    expect(await page.locator('.series-card img[src^="https://"]').count()).toBeLessThanOrEqual(4);
    release();
    await page.locator('.series-card').last().scrollIntoViewIfNeeded();
-   await expect.poll(()=>calls.includes(entries[59]!.artwork.url)).toBe(true);
+   await expect.poll(()=>calls.includes(entries[124]!.artwork.url)).toBe(true);
    expect(peak).toBeLessThanOrEqual(4);
    expect(metadata).toEqual([]);
  }finally{release();}

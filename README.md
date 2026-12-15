@@ -7,7 +7,7 @@ A private, owner-authenticated anime catalogue and viewing journal built with Re
 ## Using the library
 
 - Desktop native scrollbars use a palette-aware glowing spine; touch, narrow screens and high-contrast settings retain system controls.
-- Home presents curated covers, watching titles, shelf counts, an editorial journal and genre/collection discovery. All Anime provides full-catalogue search, genre/sort controls, optional filters, grid/list layout and pages of up to 60 cards.
+- Home presents curated covers, watching titles, shelf counts, an editorial journal and genre/collection discovery. All Anime provides full-catalogue search, genre/sort controls, optional filters, grid/list layout and a single continuously scrollable catalogue with viewport-gated covers.
 - Existing sessions open the private journal; otherwise the app attempts Hugging Face sign-in once and offers a manual fallback. There is no public production demo.
 - Anime information presents an artwork-led hero, synopsis, details, provider season/episode counts and separate personal tracking. Missing or broken artwork uses a branded title jacket; community ratings display at most one decimal without changing stored values.
 - Watch status, personal ratings, favourites, notes, tags, collections, season annotations and explicitly watched episodes belong to the private journal. Provider counts never mark episodes watched.
@@ -43,6 +43,6 @@ Open `/?demo=1` on the localhost Vite development server for fictional in-memory
 
 ## Security and release
 
-Production is deployed from protected `master`. The required pre-merge check is `quality` under the production-only deployment policy; removing the legacy required `Cloudflare Pages` preview status is an owner settings task. Keep previews disabled. CI includes credential scans, a moderate+ dependency gate, unit/browser tests, synthetic benchmarks and exact locally built UI verification on PRs. Master pushes retain exact live deployed-asset/security verification. No personal records, secrets or plaintext backups belong in Git or public artefacts. See [security](docs/SECURITY.md), [repository settings](docs/REPOSITORY_SETTINGS.md) and [release evidence](docs/RELEASE_STATUS.md).
+Production is deployed from protected `master`. The required pre-merge check is `quality` under the production-only deployment policy; the legacy `Cloudflare Pages` preview requirement was removed by the owner on 15 December 2026. Keep previews disabled. CI includes credential scans, a moderate+ dependency gate, unit/browser tests, synthetic benchmarks and exact locally built UI verification on PRs. Master pushes retain exact live deployed-asset/security verification. No personal records, secrets or plaintext backups belong in Git or public artefacts. See [security](docs/SECURITY.md), [repository settings](docs/REPOSITORY_SETTINGS.md) and [release evidence](docs/RELEASE_STATUS.md).
 
 For humans and AI agents: read [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [session handover](docs/SESSION_HANDOVER_PROMPT.md) before changes.

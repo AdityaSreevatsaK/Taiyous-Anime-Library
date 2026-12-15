@@ -1,16 +1,15 @@
 import type {AnimeWatchStatus} from './types';
 import {readAnimeRoute} from './animeRoutes';
-import {readPage} from './cataloguePage';
 
 export type Shelf='all'|AnimeWatchStatus|'favourites'|'archived';
 const paths:Record<Shelf,string>={all:'/all-anime',watching:'/currently-watching',planned:'/plan-to-watch',completed:'/completed',paused:'/on-hold',dropped:'/dropped',favourites:'/favourites',archived:'/archived'};
 export const shelfUrl=(shelf:Shelf)=>paths[shelf];
 export interface CatalogueView {
-  query:string;statusFilter:string;genreFilter:string;collectionFilter:string;tagFilter:string;page:number;
+  query:string;statusFilter:string;genreFilter:string;collectionFilter:string;tagFilter:string;
   showArchived:boolean;favouritesOnly:boolean;coverFilter:string;romanceFilter:string;
   endingFilter:string;rewatchFilter:string;sort:string;view:'grid'|'list';
 }
-export const defaultCatalogueView=():CatalogueView=>({query:'',statusFilter:'all',genreFilter:'all',collectionFilter:'',tagFilter:'',page:1,showArchived:false,favouritesOnly:false,coverFilter:'all',romanceFilter:'all',endingFilter:'',rewatchFilter:'',sort:'title',view:'grid'});
+export const defaultCatalogueView=():CatalogueView=>({query:'',statusFilter:'all',genreFilter:'all',collectionFilter:'',tagFilter:'',showArchived:false,favouritesOnly:false,coverFilter:'all',romanceFilter:'all',endingFilter:'',rewatchFilter:'',sort:'title',view:'grid'});
 const knownStatuses=['all','watching','planned','completed','paused','dropped'];
 function bounded(value:string|null,max=200):string {
   return value&&value.length<=max&&!/[\u0000-\u001f\u007f]/.test(value)?value:'';
@@ -29,7 +28,6 @@ export function catalogueUrl(v:CatalogueView):string{
   if(v.genreFilter!=='all')add('genre',v.genreFilter);
   if(v.collectionFilter)add('collection',v.collectionFilter);
   add('tag',v.tagFilter,500);
-  if(Number.isSafeInteger(v.page)&&v.page>1&&v.page<=999999999)params.set('page',String(v.page));
   add('q',v.query);
   if(['linked','missing'].includes(v.coverFilter))add('cover',v.coverFilter);
   if(['yes','no','unknown'].includes(v.romanceFilter))add('romance',v.romanceFilter);
@@ -49,7 +47,8 @@ export function readCatalogueView(pathname:string,hash:string):CatalogueView{
   const status=p.get('status');
   if(v.statusFilter==='all'&&status&&knownStatuses.includes(status))v.statusFilter=status;
   v.favouritesOnly=v.favouritesOnly||p.get('favourites')==='1';
-  v.genreFilter=bounded(p.get('genre'))||'all';v.collectionFilter=bounded(p.get('collection'));v.tagFilter=bounded(p.get('tag'),500);v.page=readPage(p.get('page'));
+  v.genreFilter=bounded(p.get('genre'))||'all';v.collectionFilter=bounded(p.get('collection'));v.tagFilter=bounded(p.get('tag'),500);
+  // Old #page bookmarks intentionally resolve to the complete matching catalogue.
   v.query=bounded(p.get('q'));v.endingFilter=bounded(p.get('ending'),500);v.rewatchFilter=bounded(p.get('rewatch'),500);
   const cover=p.get('cover'),romance=p.get('romance'),sort=p.get('sort');
   if(cover&&['linked','missing'].includes(cover))v.coverFilter=cover;

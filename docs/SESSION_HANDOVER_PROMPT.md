@@ -5,7 +5,7 @@ Act as the senior full-stack engineer, product designer, security reviewer and a
 Repository: https://github.com/AdityaSreevatsaK/Taiyous-Anime-Library
 Production: https://taiyous-anime-library.pages.dev/
 Production branch: `master` (protected).
-Visual benchmark (read-only): https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library
+Visual benchmark (read-only): https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library
 
 ## Start with facts
 
@@ -20,7 +20,7 @@ A private D1 journal, same-origin Cloudflare Pages Functions, dedicated Hugging 
 
 ## Delivery contract
 
-Implement the agreed changes end-to-end, not just a report. Use a short-lived branch, focused commits, tests, docs, a PR, successful quality and Cloudflare preview checks, then squash merge and verify the exact production release. Do not bypass branch protection or skip failed checks. Continue independent work where possible. Record actual PR, SHA, run, deployment evidence and blockers; do not claim background work or completion without evidence. Do not create or recreate ChatGPT monitoring automations unless explicitly requested.
+Implement the agreed changes end-to-end, not just a report. Use a short-lived branch, focused commits, tests, docs, a PR, successful quality and local production-build visual checks (no Cloudflare previews), then squash merge and verify the exact production release. Do not bypass branch protection or skip failed checks. Continue independent work where possible. Record actual PR, SHA, run, deployment evidence and blockers; do not claim background work or completion without evidence. Do not create or recreate ChatGPT monitoring automations unless explicitly requested.
 
 Routine improvements, testing and release are authorised. Separate explicit approval is required for destructive data changes, production migrations, new paid services, changed authentication/security boundaries, new credential scopes or unrelated repository changes. Never use real personal records in public CI or screenshots, expose secrets or credentials, or copy sibling implementations wholesale. No force push. Preserve data, existing UX and privacy. Reconcile outdated issue claims against actual source. Keep documentation current, and never confuse automated synthetic evidence with signed-in owner acceptance.
 
