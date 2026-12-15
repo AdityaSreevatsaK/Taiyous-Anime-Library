@@ -428,19 +428,29 @@ test('catalogue cards expose native private-mode links and clear filters',async(
 });
 
 
-test('large catalogues render a bounded batch and search all titles',async({page})=>{
+test('large catalogues scroll continuously, retain footer and search all titles',async({page})=>{
   const saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:Array.from({length:125},(_,i)=>({kind:'anime',id:'batch-'+i,title:'Fictional '+String(i).padStart(3,'0'),aliases:[],genres:[],synopsis:'',seasons:[]})),progress:[],seasonAnnotations:[],collections:[]};
   await page.route('**/api/library',route=>route.fulfill({json:saved}));
   await page.goto('/all-anime?private=1');
-  await expect(page.locator('.series-card')).toHaveCount(60);
-  await expect(page.getByText('1–60 of 125 anime')).toBeVisible();
-  await page.getByRole('button',{name:'Next page'}).click();
-  await expect(page.locator('.series-card')).toHaveCount(60);
-  await expect(page.getByRole('link',{name:/Fictional 060/})).toBeVisible();
-  await expect(page).toHaveURL(/#page=2$/);
-  await page.getByRole('button',{name:'Next page'}).click();
-  await expect(page.locator('.series-card')).toHaveCount(5);
-  await page.goBack();await expect(page.locator('.series-card')).toHaveCount(60);
+  const cards=page.locator('.series-card');
+  await expect(cards).toHaveCount(125);
+  await expect(page.getByText('125 anime',{exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Catalogue pages'})).toHaveCount(0);
+  const last=page.getByRole('link',{name:/Fictional 124/});
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  const footer=page.locator('.site-credit-footer');
+  await expect(footer).toHaveCount(1);
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer).toContainText("Taiyou's Anime Library");
+  await expect(footer).toContainText('Created by Taiyou');
+  await expect(footer.getByRole('link',{name:'Back to Taiyou Hub'})).toHaveAttribute('href','https://taiyous-shared-core.pages.dev/');
+  await expect(footer.getByRole('link',{name:'Back to Taiyou Hub'})).toHaveAttribute('rel','noreferrer');
+  await page.goto('/all-anime#page=3');
+  await expect(cards).toHaveCount(125);
+  await page.getByRole('button',{name:'List',exact:true}).click();
+  await expect(cards).toHaveCount(125);
+  await expect(page.locator('.cards-list')).toHaveCount(1);
   await page.getByRole('searchbox').fill('Fictional 124');
   await expect(page.locator('.series-card')).toHaveCount(1);
   await expect(page.getByRole('link',{name:/Fictional 124/})).toBeVisible();

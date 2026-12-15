@@ -10,7 +10,7 @@ This repository owns the complete private anime journal, its server API, metadat
 4. Create a short-lived branch from latest master. Keep the diff focused.
 5. Implement with unit tests and appropriate browser/integration evidence; update docs as source contracts evolve.
 6. Open a PR explaining problem, approach, tests, compatibility, security impact and rollback. Never claim unrun tests passed.
-7. Merge only after the exact-head `quality` and `Cloudflare Pages` required checks pass and the branch is up to date; squash merge, then verify the exact production deployment. Never bypass branch protection. Record actual merge SHA and deployment separately.
+7. Merge only after the exact-head `quality` required check passes and the branch is up to date; squash merge, then verify the exact production deployment. Never bypass branch protection. Record actual merge SHA and deployment separately.
 
 ## Local validation
 Node 22+, run `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:e2e`. The lockfile is committed and CI uses `npm ci` on Ubuntu 24.04. Run all gates before review, including the targeted Firefox and WebKit scroll-spine tests described in `docs/TESTING.md`. CI also scans reachable Git history and dist for secrets, verifies the public build policy and audits moderate+ advisories. See `docs/TESTING.md`.
