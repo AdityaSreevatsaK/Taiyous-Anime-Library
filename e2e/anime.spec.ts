@@ -131,10 +131,53 @@ test('sample CSV preview imports explicitly selected fictional rows only',async(
   await expect(page.getByRole('link',{name:/The Silver Orchard/})).toHaveCount(0);
 });
 
+test('startup matches Novel Library centred diamond and does not request banner artwork',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('taiyou-anime-theme','plum'));
+  const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:[{kind:'anime',id:'startup-fixture',title:'Fictional startup title',aliases:[],genres:[],synopsis:'',seasons:[]}],progress:[],collections:[],seasonAnnotations:[]};
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  const artwork:string[]=[];
+  page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/art/'))artwork.push(request.url());});
+  await page.route('**/api/library',async route=>{await gate;await route.fulfill({json:fixture});});
+  try{
+    await page.goto('/all-anime',{waitUntil:'domcontentloaded'});
+    const bootstrap=page.locator('.library-bootstrap');
+    await expect(bootstrap).toBeVisible();
+    await expect(bootstrap).toHaveAttribute('role','status');
+    await expect(bootstrap).toHaveAttribute('aria-live','polite');
+    await expect(bootstrap.locator('.library-bootstrap-mark')).toHaveText('✦');
+    await expect(bootstrap.locator('.library-bootstrap-mark')).toHaveAttribute('aria-hidden','true');
+    await expect(bootstrap.locator('strong')).toHaveText("Taiyou's Anime Library");
+    await expect(bootstrap).toContainText('Opening your private library…');
+    await expect(page.locator('html')).toHaveAttribute('data-theme','plum');
+    await expect(bootstrap).toHaveCSS('background-color','rgb(33, 27, 42)');
+    await expect(bootstrap.locator('.library-bootstrap-mark')).toHaveCSS('color','rgb(226, 179, 223)');
+    for(const width of [320,390,768,1860]){
+      await page.setViewportSize({width,height:850});
+      await expect.poll(()=>bootstrap.evaluate(el=>{
+        const first=el.firstElementChild!.getBoundingClientRect(),last=el.lastElementChild!.getBoundingClientRect();
+        return Math.abs((first.top+last.bottom)/2-innerHeight/2);
+      })).toBeLessThan(2);
+      await expect.poll(()=>bootstrap.locator('.library-bootstrap-mark').evaluate(el=>{
+        const rect=el.getBoundingClientRect();return Math.abs((rect.left+rect.right)/2-innerWidth/2);
+      })).toBeLessThan(2);
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+    expect(artwork).toEqual([]);
+    await expect(page.locator('.masthead,.series-card')).toHaveCount(0);
+    release();
+    await expect(page.getByRole('link',{name:/Fictional startup title/})).toBeVisible();
+    await expect(bootstrap).toHaveCount(0);
+  }finally{release();}
+});
+
 test('private journal fails closed without configuration and offers login only after 401',async({page})=>{
   await page.route('**/api/library',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"not configured"}'}));
   await page.goto('/all-anime?private=1');
   await expect(page.getByText('Private cloud is not configured.')).toBeVisible();
+  await expect(page.locator('.library-bootstrap')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeVisible();
+  await expect(page.locator('.masthead')).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
   await page.unroute('**/api/library');

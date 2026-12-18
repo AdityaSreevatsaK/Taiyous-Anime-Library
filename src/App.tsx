@@ -323,7 +323,18 @@ export default function App() {
     else changeFilters({query:value},Boolean(query));
   }
 
-  if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{needsLogin&&new URLSearchParams(window.location.search).get('auth')==='signed-out'?'Signed out.':error || 'Opening your private library…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();startSignIn();}}}>Sign in with Hugging Face</a>}{error&&!needsLogin&&<button className="primary-action" onClick={()=>window.location.reload()}>Try again</button>}</header></main>;
+  // Novel Library bootstrap layout. Keep authentication and retry behaviour unchanged.
+  if (!loaded) {
+    const awaitingLibrary=!needsLogin&&!error;
+    const status=needsLogin&&new URLSearchParams(window.location.search).get('auth')==='signed-out'?'Signed out.':error||(cloudMode?'Opening your private library…':'Opening your library…');
+    return <main className="library-bootstrap" role={awaitingLibrary?'status':undefined} aria-live={awaitingLibrary?'polite':undefined} aria-label={awaitingLibrary?undefined:'Private library sign-in'}>
+      {awaitingLibrary&&<div className="library-bootstrap-mark" aria-hidden="true">✦</div>}
+      <strong>Taiyou's Anime Library</strong>
+      <span role={awaitingLibrary?undefined:'status'}>{status}</span>
+      {needsLogin&&<a className="bootstrap-action" href="/api/auth/login" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();startSignIn();}}}>Sign in with Hugging Face</a>}
+      {error&&!needsLogin&&<button type="button" className="bootstrap-action" onClick={()=>window.location.reload()}>Try again</button>}
+    </main>;
+  }
   const metrics=libraryStats(snapshot);
   const {completed,watching,watchedTotal}=metrics;
   const cloud=cloudPresentation({online,needsLogin,busy,enriching,dirty,saveConflict,error});

@@ -557,3 +557,14 @@ footer a{color:var(--library-muted-text);text-decoration:none}footer a:hover{tex
 .site-credit-footer .site-hub-link:focus-visible{outline:2px solid var(--library-accent);outline-offset:3px}
 .site-credit-footer .site-credit-text{flex:0 0 100%}
 @media(max-width:700px){.private-shell .site-credit-footer{margin-top:14px;padding:17px 18px max(30px,env(safe-area-inset-bottom));font-size:10px}}
+
+/* Novel Library bootstrap geometry; root palette tokens replace its local theme tokens. */
+.library-bootstrap{
+  min-height:100dvh;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:13px;padding:30px;text-align:center;
+  background:var(--library-background);color:var(--library-text);
+}
+.library-bootstrap-mark{font:700 48px/1 Georgia,serif;color:var(--library-accent)}
+.library-bootstrap strong{font:500 clamp(22px,4vw,36px)/1.3 Georgia,serif}
+.library-bootstrap span{font-size:13px;color:var(--library-muted-text)}
+.library-bootstrap .bootstrap-action{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:9px;background:var(--library-accent);color:var(--library-accent-ink);font-size:13px;font-weight:650;padding:14px 21px;min-height:44px;box-shadow:0 4px 12px rgba(30,71,46,.12);text-decoration:none}
