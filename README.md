@@ -7,7 +7,7 @@ A private, owner-authenticated anime catalogue and viewing journal built with Re
 ## Using the library
 
 - Desktop native scrollbars use a palette-aware glowing spine; touch, narrow screens and high-contrast settings retain system controls.
-- Home presents curated covers, watching titles, shelf counts, an editorial journal and genre/collection discovery. All Anime provides full-catalogue search, genre/sort controls, optional filters, grid/list layout and a single continuously scrollable catalogue with viewport-gated covers.
+- Home presents curated covers, watching titles, shelf counts, an editorial journal and genre/collection discovery. All Anime provides full-catalogue search, genre/sort controls, optional filters, grid/list layout and a single continuously scrollable catalogue with viewport-gated covers. The responsive grid follows the Novel Library with a six-column desktop maximum; smaller screens use two to five columns.
 - Existing sessions open the private journal; otherwise the app attempts Hugging Face sign-in once and offers a manual fallback. There is no public production demo.
 - Anime information presents an artwork-led hero, synopsis, details, provider season/episode counts and separate personal tracking. Missing or broken artwork uses a branded title jacket; community ratings display at most one decimal without changing stored values.
 - Watch status, personal ratings, favourites, notes, tags, collections, season annotations and explicitly watched episodes belong to the private journal. Provider counts never mark episodes watched.

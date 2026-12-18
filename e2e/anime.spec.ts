@@ -457,6 +457,31 @@ test('large catalogues scroll continuously, retain footer and search all titles'
 });
 
 
+test('catalogue uses the Novel Library responsive column ceiling without truncating results',async({page})=>{
+  const saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:Array.from({length:19},(_,i)=>({kind:'anime',id:'grid-'+i,title:'Fictional grid '+String(i).padStart(2,'0'),aliases:[],genres:['Fantasy'],synopsis:'',seasons:[]})),progress:[],collections:[],seasonAnnotations:[]};
+  await page.route('**/api/library',route=>route.fulfill({json:saved}));
+  await page.goto('/all-anime');
+  const grid=page.locator('.cards-grid');
+  await expect(grid.locator('.series-card')).toHaveCount(19);
+  for(const [width,columns] of [[320,2],[390,2],[700,2],[701,3],[768,3],[900,3],[901,4],[960,4],[1150,4],[1151,5],[1280,5],[1450,5],[1451,6],[1860,6],[2560,6]]){
+    await page.setViewportSize({width,height:900});
+    await expect.poll(()=>grid.evaluate(el=>{
+      const first=el.firstElementChild?.getBoundingClientRect().top;
+      return Array.from(el.children).filter(child=>Math.abs(child.getBoundingClientRect().top-(first??0))<1).length;
+    })).toBe(columns);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await expect(grid.locator('.series-card')).toHaveCount(19);
+  }
+  await expect.poll(()=>grid.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThanOrEqual(1760);
+  await page.getByRole('button',{name:'List',exact:true}).click();
+  await expect(page.locator('.cards-list .series-card')).toHaveCount(19);
+  await expect.poll(()=>page.locator('.cards-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await expect(grid.locator('.series-card')).toHaveCount(19);
+  await expect.poll(()=>grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length)).toBe(6);
+  await expect(page.getByRole('navigation',{name:'Catalogue pages'})).toHaveCount(0);
+});
+
 test('detail wordmark, genre browsing and keyboard skip preserve catalogue navigation',async({page})=>{
   await page.goto('/?demo=1');
   await expect(page.getByRole('heading',{name:'Browse your catalogue'})).toBeVisible();
