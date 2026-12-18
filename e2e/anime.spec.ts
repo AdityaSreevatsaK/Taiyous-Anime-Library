@@ -131,10 +131,53 @@ test('sample CSV preview imports explicitly selected fictional rows only',async(
   await expect(page.getByRole('link',{name:/The Silver Orchard/})).toHaveCount(0);
 });
 
+test('startup matches Novel Library centred diamond and does not request banner artwork',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('taiyou-anime-theme','plum'));
+  const fixture={schemaVersion:1,mediaKind:'anime',revision:1,entries:[{kind:'anime',id:'startup-fixture',title:'Fictional startup title',aliases:[],genres:[],synopsis:'',seasons:[]}],progress:[],collections:[],seasonAnnotations:[]};
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  const artwork:string[]=[];
+  page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/art/'))artwork.push(request.url());});
+  await page.route('**/api/library',async route=>{await gate;await route.fulfill({json:fixture});});
+  try{
+    await page.goto('/all-anime',{waitUntil:'domcontentloaded'});
+    const bootstrap=page.locator('.library-bootstrap');
+    await expect(bootstrap).toBeVisible();
+    await expect(bootstrap).toHaveAttribute('role','status');
+    await expect(bootstrap).toHaveAttribute('aria-live','polite');
+    await expect(bootstrap.locator('.library-bootstrap-mark')).toHaveText('✦');
+    await expect(bootstrap.locator('.library-bootstrap-mark')).toHaveAttribute('aria-hidden','true');
+    await expect(bootstrap.locator('strong')).toHaveText("Taiyou's Anime Library");
+    await expect(bootstrap).toContainText('Opening your private library…');
+    await expect(page.locator('html')).toHaveAttribute('data-theme','plum');
+    await expect(bootstrap).toHaveCSS('background-color','rgb(33, 27, 42)');
+    await expect(bootstrap.locator('.library-bootstrap-mark')).toHaveCSS('color','rgb(226, 179, 223)');
+    for(const width of [320,390,768,1860]){
+      await page.setViewportSize({width,height:850});
+      await expect.poll(()=>bootstrap.evaluate(el=>{
+        const first=el.firstElementChild!.getBoundingClientRect(),last=el.lastElementChild!.getBoundingClientRect();
+        return Math.abs((first.top+last.bottom)/2-innerHeight/2);
+      })).toBeLessThan(2);
+      await expect.poll(()=>bootstrap.locator('.library-bootstrap-mark').evaluate(el=>{
+        const rect=el.getBoundingClientRect();return Math.abs((rect.left+rect.right)/2-innerWidth/2);
+      })).toBeLessThan(2);
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+    expect(artwork).toEqual([]);
+    await expect(page.locator('.masthead,.series-card')).toHaveCount(0);
+    release();
+    await expect(page.getByRole('link',{name:/Fictional startup title/})).toBeVisible();
+    await expect(bootstrap).toHaveCount(0);
+  }finally{release();}
+});
+
 test('private journal fails closed without configuration and offers login only after 401',async({page})=>{
   await page.route('**/api/library',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"not configured"}'}));
   await page.goto('/all-anime?private=1');
   await expect(page.getByText('Private cloud is not configured.')).toBeVisible();
+  await expect(page.locator('.library-bootstrap')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeVisible();
+  await expect(page.locator('.masthead')).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Sign in with Hugging Face'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'+ Add anime',exact:true})).toHaveCount(0);
   await page.unroute('**/api/library');
@@ -456,6 +499,76 @@ test('large catalogues scroll continuously, retain footer and search all titles'
   await expect(page.getByRole('link',{name:/Fictional 124/})).toBeVisible();
 });
 
+
+test('Novel-style header and advanced search route use the authenticated catalogue locally',async({page})=>{
+  const item=(id:string,title:string,genre:string)=>({kind:'anime',id,title,aliases:[],genres:[genre],synopsis:'',seasons:[]});
+  const saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:[item('a','Fictional Alpha','Fantasy'),item('b','Fictional Beta','Drama'),item('c','Other title','Fantasy')],progress:[{animeId:'a',status:'completed',updatedAt:'2026-01-01',watchedEpisodeIds:[],tags:['Comfort'],collectionIds:[],rating:8,comment:'Enjoyable romance'},{animeId:'b',status:'planned',updatedAt:'2026-01-01',watchedEpisodeIds:[],tags:[],collectionIds:[],rating:5}],collections:[],seasonAnnotations:[]};
+  const calls:string[]=[];page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/api/metadata/'))calls.push(r.url());});
+  await page.route('**/api/library',route=>route.fulfill({json:saved}));
+  await page.setViewportSize({width:1860,height:900});
+  await page.goto('/all-anime');
+  const launch=page.getByRole('link',{name:'Advanced search',exact:true});
+  await expect(launch).toHaveAttribute('href','/advanced-search');
+  await expect.poll(()=>page.locator('.private-topbar').evaluate(el=>Math.abs(el.getBoundingClientRect().left))).toBeLessThan(2);
+  await expect.poll(()=>page.locator('.journal-navigation').evaluate(el=>Math.abs(el.getBoundingClientRect().left))).toBeLessThan(2);
+  await expect.poll(()=>page.locator('.top-actions').evaluate(el=>{const search=el.querySelector('.global-anime-search')!.getBoundingClientRect(),advanced=el.querySelector('.advanced-search-launch')!.getBoundingClientRect(),theme=el.querySelector('.theme-menu')!.getBoundingClientRect();return search.right<=advanced.left&&advanced.right<=theme.left;})).toBe(true);
+  await launch.click();
+  await expect(page).toHaveURL(/\/advanced-search$/);
+  await expect(page.getByRole('heading',{name:'Find an anime'})).toBeVisible();
+  const results=page.locator('.advanced-result');
+  await expect(results).toHaveCount(3);
+  await page.getByLabel('Minimum rating',{exact:true}).selectOption('7');
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText('Fictional Alpha');
+  await page.getByLabel('Search personal comments').fill('unmatched');
+  await expect(results).toHaveCount(0);
+  await page.getByLabel('Match any (union)').check();
+  await expect(results).toHaveCount(1);
+  await page.getByLabel('Search by anime title or alias').fill('Beta');
+  await expect(page.getByRole('searchbox',{name:'Search titles or aliases'})).toHaveValue('Beta');
+  await expect(results).toHaveCount(0);
+  await page.getByRole('button',{name:'Clear all',exact:true}).click();
+  await expect(results).toHaveCount(3);
+  await page.getByRole('searchbox',{name:'Search titles or aliases'}).fill('Alpha');
+  await expect(page.getByLabel('Search by anime title or alias')).toHaveValue('Alpha');
+  await expect(results).toHaveCount(1);
+  await expect(page).toHaveURL(/\/advanced-search#q=Alpha$/);
+  await page.reload();await expect(results).toHaveCount(1);
+  for(const width of [320,390,768,960,1280,1860]){
+    await page.setViewportSize({width,height:900});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await expect(launch).toBeVisible();
+  }
+  await page.getByRole('link',{name:'View details for Fictional Alpha'}).click();
+  await expect(page.getByRole('heading',{name:'Fictional Alpha',exact:true})).toBeVisible();
+  await page.goBack();await expect(results).toHaveCount(1);
+  expect(calls).toEqual([]);
+});
+
+test('catalogue uses the Novel Library responsive column ceiling without truncating results',async({page})=>{
+  const saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:Array.from({length:19},(_,i)=>({kind:'anime',id:'grid-'+i,title:'Fictional grid '+String(i).padStart(2,'0'),aliases:[],genres:['Fantasy'],synopsis:'',seasons:[]})),progress:[],collections:[],seasonAnnotations:[]};
+  await page.route('**/api/library',route=>route.fulfill({json:saved}));
+  await page.goto('/all-anime');
+  const grid=page.locator('.cards-grid');
+  await expect(grid.locator('.series-card')).toHaveCount(19);
+  for(const [width,columns] of [[320,2],[390,2],[700,2],[701,3],[768,3],[900,3],[901,4],[960,4],[1150,4],[1151,5],[1280,5],[1450,5],[1451,6],[1860,6],[2560,6]]){
+    await page.setViewportSize({width,height:900});
+    await expect.poll(()=>grid.evaluate(el=>{
+      const first=el.firstElementChild?.getBoundingClientRect().top;
+      return Array.from(el.children).filter(child=>Math.abs(child.getBoundingClientRect().top-(first??0))<1).length;
+    })).toBe(columns);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await expect(grid.locator('.series-card')).toHaveCount(19);
+  }
+  await expect.poll(()=>grid.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThanOrEqual(1760);
+  await page.getByRole('button',{name:'List',exact:true}).click();
+  await expect(page.locator('.cards-list .series-card')).toHaveCount(19);
+  await expect.poll(()=>page.locator('.cards-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await expect(grid.locator('.series-card')).toHaveCount(19);
+  await expect.poll(()=>grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length)).toBe(6);
+  await expect(page.getByRole('navigation',{name:'Catalogue pages'})).toHaveCount(0);
+});
 
 test('detail wordmark, genre browsing and keyboard skip preserve catalogue navigation',async({page})=>{
   await page.goto('/?demo=1');

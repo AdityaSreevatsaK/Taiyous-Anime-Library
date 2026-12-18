@@ -69,40 +69,26 @@ try {
     const context = await contextFor(urls.after, { width, height: 1000 }, true);
     try {
       const page = await context.newPage();
+      const startupArtwork=[];
+      page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/art/'))startupArtwork.push(request.url());});
       await page.goto(urls.after + '/?auth=signed-out');
       await page.getByRole('link', { name: 'Sign in with Hugging Face' }).waitFor();
-      const layout = await page.evaluate(async () => {
-        const header = document.querySelector('.masthead');
-        const pseudo = getComputedStyle(header, '::before');
-        const foreground = getComputedStyle(header, '::after');
-        const isDesktop = innerWidth >= 1000;
-        const artwork = isDesktop ? '/art/castle-panorama.svg' : '/art/landscape-0.webp';
-        if (!pseudo.backgroundImage.includes(artwork)) throw new Error('Unexpected banner art');
-        const art = new Image();
-        art.src = artwork;
-        await art.decode();
-        const portrait = new Image();
-        portrait.src = '/art/landscape-0.webp';
-        await portrait.decode();
-        if (isDesktop && !foreground.backgroundImage.includes('/art/landscape-0.webp')) throw new Error('Original foreground missing');
-        const range = document.createRange();
-        range.selectNodeContents(header.querySelector('h1'));
-        return {
-          viewport: innerWidth, pageWidth: document.documentElement.scrollWidth,
-          headerWidth: header.getBoundingClientRect().width, headerHeight: header.getBoundingClientRect().height,
-          headingWidth: range.getBoundingClientRect().width,
-          artworkWidth: parseFloat(pseudo.width), naturalWidth: art.naturalWidth, naturalHeight: art.naturalHeight,
-          backgroundSize: pseudo.backgroundSize, artwork, portraitWidth: portrait.naturalWidth,
-          foregroundWidth: isDesktop ? parseFloat(foreground.width) : parseFloat(pseudo.width),
-        };
+      const layout = await page.locator('.library-bootstrap').evaluate(el=>{
+        const title=el.querySelector('strong'),action=el.querySelector('.bootstrap-action');
+        const titleRect=title.getBoundingClientRect(),actionRect=action.getBoundingClientRect(),rect=el.getBoundingClientRect();
+        const style=getComputedStyle(el);
+        return {viewport:innerWidth,pageWidth:document.documentElement.scrollWidth,height:rect.height,display:style.display,alignment:style.alignItems,justification:style.justifyContent,title:title.textContent,titleCentre:(titleRect.left+titleRect.right)/2,groupCentre:(titleRect.top+actionRect.bottom)/2,viewportHeight:innerHeight};
       });
-      assert.ok(layout.pageWidth <= width, 'Sign-in overflow');
-      assert.ok(layout.artworkWidth > 0, 'Banner artwork missing');
-      assert.ok(layout.foregroundWidth <= layout.portraitWidth + 1, 'Banner must not upscale its portrait');
-      if (width >= 1000) {
-        assert.ok(layout.artwork.endsWith('.svg'), 'Desktop requires scalable art');
-        assert.ok(layout.artworkWidth >= layout.headerWidth * .6, 'Desktop scene must cover most of the header');
-      }
+      assert.ok(layout.pageWidth<=width,'Sign-in overflow');
+      assert.equal(layout.title,"Taiyou's Anime Library");
+      assert.equal(layout.display,'flex');
+      assert.equal(layout.alignment,'center');
+      assert.equal(layout.justification,'center');
+      assert.ok(Math.abs(layout.titleCentre-width/2)<2,'Sign-in title must be centred');
+      assert.ok(Math.abs(layout.groupCentre-layout.viewportHeight/2)<2,'Sign-in group must be vertically centred');
+      assert.ok(layout.height>=layout.viewportHeight,'Full viewport sign-in');
+      assert.deepEqual(startupArtwork,[],'Startup must not request banner artwork');
+      assert.equal(await page.locator('.masthead,.series-card').count(),0,'No old banner or catalogue before authentication');
       evidence.signIn.push(layout);
       await page.screenshot({ path: out + '/sign-in-' + width + '.png', fullPage: true });
     } finally { await context.close(); }

@@ -42,7 +42,9 @@ export function readCatalogueView(pathname:string,hash:string):CatalogueView{
   if(shelf==='archived')v.showArchived=true;
   else if(shelf==='favourites')v.favouritesOnly=true;
   else if(shelf)v.statusFilter=shelf;
-  if(!isCataloguePath(path)||hash.length>8192||readAnimeRoute(hash))return v;
+  if(hash.length>8192||readAnimeRoute(hash))return v;
+  if(path==='/advanced-search'){v.query=bounded(new URLSearchParams(hash.slice(1)).get('q'));return v;}
+  if(!isCataloguePath(path))return v;
   const p=new URLSearchParams(hash.startsWith('#')?hash.slice(1):hash);
   const status=p.get('status');
   if(v.statusFilter==='all'&&status&&knownStatuses.includes(status))v.statusFilter=status;
@@ -63,8 +65,9 @@ export function shelfView(shelf:Shelf):CatalogueView{
 export const genreUrl=(genre:string)=>catalogueUrl({...defaultCatalogueView(),genreFilter:genre});
 export const collectionUrl=(id:string)=>catalogueUrl({...defaultCatalogueView(),collectionFilter:id});
 export const tagUrl=(tag:string)=>catalogueUrl({...defaultCatalogueView(),tagFilter:tag});
-export type ManagementView='analytics'|'maintenance';
-export function managementView(path:string):ManagementView|null{const clean=cleanPath(path);return clean==='/analytics'?'analytics':clean==='/maintenance'?'maintenance':null;}
+export type ManagementView='analytics'|'maintenance'|'advanced-search';
+export function advancedSearchUrl(query=''):string{const value=bounded(query,200);return '/advanced-search'+(value?'#'+new URLSearchParams({q:value}).toString():'');}
+export function managementView(path:string):ManagementView|null{const clean=cleanPath(path);return clean==='/analytics'?'analytics':clean==='/maintenance'?'maintenance':clean==='/advanced-search'?'advanced-search':null;}
 /** A readable label is cosmetic. Resolution always uses the immutable opaque ID.
  * The label and ID stay in the client-only fragment, never in CDN request paths. */
 export function titleSlug(title:string):string{
@@ -79,6 +82,6 @@ export function canonicalJournalUrl(path:string,hash:string):string{
   if(id){const label=bounded(new URLSearchParams(hash.slice(1)).get('title'),200);return detailUrl(id,label||undefined);}
   if(cleanPath(path)==='/anime')return '/anime';
   if(isCataloguePath(path))return catalogueUrl(readCatalogueView(path,hash));
-  const management=managementView(path);if(management)return '/'+management;
+  const management=managementView(path);if(management==='advanced-search')return advancedSearchUrl(readCatalogueView(path,hash).query);if(management)return '/'+management;
   return '/';
 }

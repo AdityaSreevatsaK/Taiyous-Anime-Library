@@ -20,7 +20,7 @@ import { setFavourite, libraryStats, saveCollection } from './domain/journalTool
 import { CoverImage } from './components/CoverImage';
 import {PosterImage} from './components/PosterImage';
 import { animeRoute, readAnimeRoute } from './domain/animeRoutes';
-import {catalogueUrl,readCatalogueView,defaultCatalogueView,shelfView,shelfUrl,genreUrl,collectionUrl,tagUrl,detailUrl,isCataloguePath,managementView,type ManagementView,type CatalogueView,type Shelf} from './domain/libraryRoutes';
+import {catalogueUrl,readCatalogueView,defaultCatalogueView,shelfView,shelfUrl,genreUrl,collectionUrl,tagUrl,detailUrl,isCataloguePath,managementView,advancedSearchUrl,type ManagementView,type CatalogueView,type Shelf} from './domain/libraryRoutes';
 import {journalMode,pendingSignIn,rememberSignIn,clearSignIn,autoSignInAllowed,signedInRoute} from './domain/journalEntry';
 import {EditorialHome} from './components/EditorialHome';
 import {displayScore} from './domain/displayScore';
@@ -29,6 +29,7 @@ import {CloudConnection} from './components/CloudConnection';
 import {ThemeSelector} from './components/ThemeSelector';
 import {SiteFooter} from './components/SiteFooter';
 import {LibraryAnalytics} from './components/LibraryAnalytics';
+import {AdvancedAnimeSearch} from './components/AdvancedAnimeSearch';
 import {TagEditor} from './components/TagEditor';
 import {CollectionPicker} from './components/CollectionPicker';
 import {ratingSummary} from './domain/ratings';
@@ -250,7 +251,7 @@ export default function App() {
       }).catch(()=>{});
     return ()=>controller.abort();
   },[hasReference]);
-  const needIndex=hasReference&&((management==='maintenance'&&metadataOpen)||detailOpen||Boolean(query.trim()));
+  const needIndex=hasReference&&((management==='maintenance'&&metadataOpen)||detailOpen||(management!=='advanced-search'&&Boolean(query.trim())));
   const [reference,setReference]=useState<Awaited<ReturnType<typeof loadReference>>>();
   useEffect(()=>{let active=true;if(needIndex)loadReference().then(index=>{if(active)setReference(index);}).catch(()=>{});return ()=>{active=false;};},[needIndex]);
   const searchable=useMemo(()=>allEntries.map(entry=>{
@@ -279,7 +280,7 @@ export default function App() {
   const guideCount=guide?seasonCount(guide):undefined;
   const communityScore=displayScore(selectedSource?.communityRating??selectedReference?.score??(selected?.reference202627===undefined?undefined:scores[selected.reference202627]??undefined));
   const catalogueHeading=showArchived?'Archived anime':favouritesOnly?'Favourites':collectionFilter?groups.find(g=>g.id===collectionFilter)?.title??'Collection unavailable':tagFilter?'Tagged '+tagFilter:genreFilter!=='all'?genreFilter+' anime':statusFilter!=='all'?labelStatus(statusFilter as AnimeWatchStatus):'All Anime';
-  useEffect(()=>{document.title=loaded?(selected?'TAL - '+selected.title:detailOpen?'TAL - Anime unavailable':management?'TAL - '+(management==='analytics'?'Viewing statistics':'Metadata maintenance'):homeOpen?'TAL - Home':'TAL - '+catalogueHeading):'Taiyou’s Anime Library';},[loaded,selected?.title,detailOpen,homeOpen,management,catalogueHeading]);
+  useEffect(()=>{document.title=loaded?(selected?'TAL - '+selected.title:detailOpen?'TAL - Anime unavailable':management?'TAL - '+(management==='analytics'?'Viewing statistics':management==='advanced-search'?'Advanced search':'Metadata maintenance'):homeOpen?'TAL - Home':'TAL - '+catalogueHeading):'Taiyou’s Anime Library';},[loaded,selected?.title,detailOpen,homeOpen,management,catalogueHeading]);
 
   function changeProgress(animeId: string, transform: (previous: AnimeProgress) => AnimeProgress,successMessage='') {
     const entry = allEntries.find(item => item.id === animeId);
@@ -318,19 +319,31 @@ export default function App() {
   function browseTag(tag:string){openCatalogue({...defaultCatalogueView(),tagFilter:tag,view,sort});}
   function choose(entry:AnimeEntry){navigateTo(entry.id,entry.title);}
   function globalSearch(value:string){
+    if(management==='advanced-search'){const target=advancedSearchUrl(value);setUrl(target,true);setFilters(readCatalogueView('/advanced-search',new URL(target,window.location.origin).hash));return;}
     if(homeOpen||detailOpen||management||showArchived||favouritesOnly||statusFilter!=='all'||genreFilter!=='all'||collectionFilter||tagFilter||coverFilter!=='all'||romanceFilter!=='all'||endingFilter||rewatchFilter)
       openCatalogue({...defaultCatalogueView(),query:value,view,sort});
     else changeFilters({query:value},Boolean(query));
   }
 
-  if (!loaded) return <main className="app"><header className="masthead"><h1>Taiyou's Anime Library</h1><p role="status">{needsLogin&&new URLSearchParams(window.location.search).get('auth')==='signed-out'?'Signed out.':error || 'Opening your private library…'}</p>{needsLogin && <a className="journal-link" href="/api/auth/login" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();startSignIn();}}}>Sign in with Hugging Face</a>}{error&&!needsLogin&&<button className="primary-action" onClick={()=>window.location.reload()}>Try again</button>}</header></main>;
+  // Novel Library bootstrap layout. Keep authentication and retry behaviour unchanged.
+  if (!loaded) {
+    const awaitingLibrary=!needsLogin&&!error;
+    const status=needsLogin&&new URLSearchParams(window.location.search).get('auth')==='signed-out'?'Signed out.':error||(cloudMode?'Opening your private library…':'Opening your library…');
+    return <main className="library-bootstrap" role={awaitingLibrary?'status':undefined} aria-live={awaitingLibrary?'polite':undefined} aria-label={awaitingLibrary?undefined:'Private library sign-in'}>
+      {awaitingLibrary&&<div className="library-bootstrap-mark" aria-hidden="true">✦</div>}
+      <strong>Taiyou's Anime Library</strong>
+      <span role={awaitingLibrary?undefined:'status'}>{status}</span>
+      {needsLogin&&<a className="bootstrap-action" href="/api/auth/login" onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();startSignIn();}}}>Sign in with Hugging Face</a>}
+      {error&&!needsLogin&&<button type="button" className="bootstrap-action" onClick={()=>window.location.reload()}>Try again</button>}
+    </main>;
+  }
   const metrics=libraryStats(snapshot);
   const {completed,watching,watchedTotal}=metrics;
   const cloud=cloudPresentation({online,needsLogin,busy,enriching,dirty,saveConflict,error});
   const filtersActive=Boolean(query||statusFilter!=='all'||genreFilter!=='all'||coverFilter!=='all'||collectionFilter||tagFilter||favouritesOnly||romanceFilter!=='all'||endingFilter||rewatchFilter);
   const extraFiltersActive=Boolean(query||genreFilter!=='all'||coverFilter!=='all'||collectionFilter||tagFilter||romanceFilter!=='all'||endingFilter||rewatchFilter);
   function clearFilters(){openCatalogue({...defaultCatalogueView(),showArchived,sort,view,...(cloudMode?{statusFilter,favouritesOnly}:{})});}
-  function openManagement(next:ManagementView){setFiltersOpen(false);setShowAdd(false);setShowImport(false);setManageCollections(false);setUrl('/'+next);setSelectedId('');setCatalogueOpen(false);setManagement(next);setFilters(defaultCatalogueView());}
+  function openManagement(next:ManagementView){setFiltersOpen(false);setShowAdd(false);setShowImport(false);setManageCollections(false);const target=next==='advanced-search'?advancedSearchUrl(query):'/'+next;setUrl(target);setSelectedId('');setCatalogueOpen(false);setManagement(next);setFilters(next==='advanced-search'?readCatalogueView('/advanced-search',new URL(target,window.location.origin).hash):defaultCatalogueView());}
   function openMaintenance(){openManagement('maintenance');}
   return <main className={'app'+(cloudMode?' private-shell':'')} id="main">
     <a className="skip-link" href={detailOpen?'#detail-heading':management?'#management-heading':homeOpen?'#home-heading':'#catalogue-heading'} onClick={e=>{e.preventDefault();document.getElementById(detailOpen?'detail-heading':management?'management-heading':homeOpen?'home-heading':'catalogue-heading')?.focus();}}>Skip to {detailOpen?'anime information':management?'management':homeOpen?'home':'catalogue'}</a>
@@ -344,8 +357,11 @@ export default function App() {
           canSave={!busy&&!enriching&&dirty&&online&&!needsLogin}
           canSignOut={!busy&&!enriching&&online&&!needsLogin}
           onSave={()=>void save()} onSignOut={allDevices=>void logout(allDevices)}/>:<span className="demo-pill">{localMode?'Local journal · not signed in':'Synthetic demo'}</span>}
+        <div className="top-actions">
         {cloudMode&&<label className="global-anime-search"><UiIcon name="search"/><span className="search-label">Search all anime</span><input type="search" aria-label="Search titles or aliases" placeholder="Search all anime…" autoComplete="off" value={query} maxLength={200} onChange={e=>globalSearch(e.target.value)}/>{query&&<button type="button" aria-label="Clear global search" onClick={()=>globalSearch('')}>×</button>}</label>}
+        {cloudMode&&<a className="advanced-search-launch" href={advancedSearchUrl(query)} aria-label="Advanced search" aria-current={management==='advanced-search'?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openManagement('advanced-search');}}}><UiIcon name="search"/><span>Advanced search</span></a>}
         <ThemeSelector value={theme} onChange={changeTheme}/>
+        </div>
       </div>
       <div className="headline"><h1>Taiyou’s <em>Anime Library</em></h1></div>
       {!persistentMode && <p className="demo-access">Development fixtures · Changes reset on refresh. <a href="/">Open private journal</a> · <a href="?local=1">Open local journal</a></p>}
@@ -354,14 +370,17 @@ export default function App() {
 
     <fieldset className={'journal-workspace'+(detailOpen?' detail-workspace':'')} disabled={busy||enriching}>
       <nav className="journal-navigation" aria-label="Journal views">
+        <div className="shelf-nav-links">
         {cloudMode&&<a className={'shelf-nav-link'+(homeOpen?' active':'')} href="/" aria-current={homeOpen?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();goHome();}}}>Home</a>}
         {cloudMode?<a href="/all-anime" className={'shelf-nav-link'+(!homeOpen&&!detailOpen&&!management&&!filtersActive&&!showArchived?' active':'')} aria-current={!homeOpen&&!detailOpen&&!management&&!filtersActive&&!showArchived?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();browseShelf('all');}}}>All Anime <small>{activeEntries.length}</small></a>:<button aria-pressed={!favouritesOnly&&!showArchived&&statusFilter==='all'} onClick={()=>browseShelf('all')}>All anime</button>}
         {(['watching','planned','completed','paused','dropped'] as const).map(status=>{const active=!homeOpen&&!detailOpen&&!management&&!favouritesOnly&&!showArchived&&statusFilter===status;const label=status==='watching'?'Currently watching':labelStatus(status);return cloudMode?<a key={status} href={shelfUrl(status)} className={'shelf-nav-link'+(active?' active':'')} aria-current={active?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();browseShelf(status);}}}>{label} <small>{metrics[status]}</small></a>:<button key={status} aria-pressed={active} onClick={()=>browseShelf(status)}>{label}</button>;})}
         {cloudMode?<a href={shelfUrl('favourites')} className={'shelf-nav-link'+(!homeOpen&&!detailOpen&&favouritesOnly&&!showArchived?' active':'')} aria-current={!homeOpen&&!detailOpen&&favouritesOnly&&!showArchived?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();browseShelf('favourites');}}}>Favourites ({metrics.favourites})</a>:<button aria-pressed={favouritesOnly&&!showArchived} onClick={()=>browseShelf(favouritesOnly?'all':'favourites')}>Favourites ({metrics.favourites})</button>}
         {!cloudMode&&<button aria-expanded={manageCollections} onClick={()=>{closeDetail();setManageCollections(v=>!v);}}>Manage collections</button>}
+        </div><div className="shelf-nav-tools">
         {cloudMode&&<HeaderMenu className="browse-menu tags-menu" label="Tags" trigger={<><span>Tags</span><UiIcon name="chevron"/></>}>{close=><><h2>Browse tags</h2><div className="browse-menu-items">{availableTags.length?availableTags.map(tag=><a key={tag} href={tagUrl(tag)} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();close();browseTag(tag);}}}>{tag}</a>):<p>No tags yet</p>}</div></>}</HeaderMenu>}
         {cloudMode&&<HeaderMenu className="browse-menu collections-menu" label="Collections" trigger={<><span>Collections</span><UiIcon name="chevron"/></>}>{close=><><h2>Your collections</h2><div className="browse-menu-items">{groups.length?groups.map(group=><a key={group.id} href={collectionUrl(group.id)} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();close();browseCollection(group.id);}}}>{group.title}</a>):<p>No collections yet</p>}</div><div className="header-menu-actions"><button onClick={()=>{close();if(homeOpen||detailOpen||management)closeDetail();setManageCollections(v=>!v);}}>Manage collections</button></div></>}</HeaderMenu>}
         {cloudMode&&<HeaderMenu className="master-menu" label="Master controls" disabled={busy||enriching} trigger={<><UiIcon name="settings"/><span>Master controls</span><UiIcon name="chevron"/></>}>{close=><><h2>Master controls</h2><div className="header-menu-actions"><button onClick={()=>{close();openManagement('analytics');}}>Analytics</button><button onClick={()=>{close();browseShelf('all');setShowAdd(v=>!v);}}>+ Add anime</button><button onClick={()=>{close();if(homeOpen||detailOpen||management)closeDetail();setManageCollections(v=>!v);}}>Manage collections</button><button onClick={()=>{close();if(homeOpen||detailOpen||management)closeDetail();setShowImport(v=>!v);}}>Import / restore</button><a href={shelfUrl(showArchived?'all':'archived')} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();close();browseShelf(showArchived?'all':'archived');}}}>{showArchived?'Back to library':'Archived ('+archivedIds.size+')'}</a><button onClick={()=>{close();openMaintenance();}}>Metadata and cover maintenance</button><button onClick={()=>{close();try{downloadBackup(snapshot);}catch(e){setError(e instanceof Error?e.message:'Export failed');}}}>Export backup</button></div></>}</HeaderMenu>}
+        </div>
       </nav>
       {manageCollections&&<CollectionManager snapshot={snapshot} onApply={next=>{apply(next);if(collectionFilter&&!next.collections.some(c=>c.id===collectionFilter))changeFilters({collectionFilter:''});}}/>}
       {!cloudMode&&<div className="journal-toolbar">
@@ -396,6 +415,7 @@ export default function App() {
       {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={(next,fullRestore)=>{apply(next,fullRestore,fullRestore?'Library restored.':'Import completed.');browseShelf('all');setShowImport(false);}}/>}
     {homeOpen&&<EditorialHome entries={activeEntries} progress={progress} collections={groups} onOpen={choose} onBrowse={browseShelf} onGenre={browseGenre} onCollection={browseCollection}/>}
     {management==='analytics'&&<LibraryAnalytics total={activeEntries.length} metrics={metrics}/>}
+    {management==='advanced-search'&&<AdvancedAnimeSearch entries={activeEntries} progress={progress} collections={groups} nameQuery={query} onNameQueryChange={globalSearch} onOpen={choose} onClose={()=>browseShelf('all')}/>}
     <div className="workspace" hidden={homeOpen||Boolean(management)}>
       {!homeOpen&&!management&&<section hidden={detailOpen} className="catalogue" aria-labelledby="catalogue-heading">
         <div className="section-heading"><div><h2 tabIndex={-1} id="catalogue-heading">{cloudMode?catalogueHeading:'Browse your catalogue'}</h2></div><span className="count" aria-live="polite">{`${matches.length} anime`}</span></div>
