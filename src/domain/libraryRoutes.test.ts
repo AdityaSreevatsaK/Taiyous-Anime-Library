@@ -17,6 +17,8 @@ describe('bookmarkable private routes',()=>{
    const taggedUrl=new URL(catalogueUrl(tagged),'https://example.test');expect(taggedUrl.pathname).toBe('/tags');expect(taggedUrl.search).toBe('');expect(readCatalogueView(taggedUrl.pathname,taggedUrl.hash)).toEqual(tagged);
    expect(canonicalJournalUrl('/tags','#tag=Private+tag&page=3')).toBe('/tags#tag=Private+tag');
    expect(readCatalogueView('/all-anime','#page=3')).toEqual(defaultCatalogueView());
+   expect(canonicalJournalUrl('/advanced-search','#q=Private+title&unknown=1')).toBe('/advanced-search#q=Private+title');
+   expect(readCatalogueView('/advanced-search','#q=Private+title').query).toBe('Private title');
    expect(canonicalJournalUrl('/analytics','')).toBe('/analytics');expect(canonicalJournalUrl('/maintenance','')).toBe('/maintenance');
  });
  it('uses stable IDs and readable labels without transmitting titles or IDs',()=>{

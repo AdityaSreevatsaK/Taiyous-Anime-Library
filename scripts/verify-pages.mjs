@@ -46,7 +46,7 @@ async function exactAssets(origin){
     const response=await request(origin+'/',{headers:{Accept:'text/html'}});
     assert.equal(response.status,200,'App shell');
     assert.equal(hash(await response.text()),hash(html),'App HTML differs from local build');
-    for(const path of ['/all-anime','/currently-watching','/plan-to-watch','/completed','/on-hold','/dropped','/favourites','/archived','/genres','/collections','/tags','/analytics','/maintenance','/anime']){
+    for(const path of ['/all-anime','/currently-watching','/plan-to-watch','/completed','/on-hold','/dropped','/favourites','/archived','/genres','/collections','/tags','/analytics','/maintenance','/advanced-search','/anime']){
       const shell=await request(origin+path,{headers:{Accept:'text/html'}});
       assert.equal(shell.status,200,'Dedicated route '+path);
       assert.equal(hash(await shell.text()),hash(html),'Route shell differs '+path);
@@ -130,7 +130,7 @@ browser=await chromium.launch();
     await page.goto(origin+'/');
     await page.getByText('Signed out.',{exact:true}).waitFor();
     assert.equal(attempts,1,'Root must initiate sign-in once');
-    for(const query of ['?demo=1','?local=1','?private=0','?private=1','all-anime','currently-watching','genres#genre=Fantasy','collections#collection=collection%3Aone','tags#tag=Fictional','analytics','maintenance','anime#anime=private']){
+    for(const query of ['?demo=1','?local=1','?private=0','?private=1','all-anime','currently-watching','genres#genre=Fantasy','collections#collection=collection%3Aone','tags#tag=Fictional','analytics','maintenance','advanced-search','anime#anime=private']){
       await page.goto(origin+'/'+query);
       await page.getByRole('link',{name:'Sign in with Hugging Face'}).waitFor();
       assert.equal(await page.locator('.series-card').count(),0,'Production query must not expose demo or local data');
@@ -206,6 +206,10 @@ browser=await chromium.launch();
         await page.getByRole('heading',{name:'Viewing statistics',exact:true}).waitFor();
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Analytics overflow');
         await page.screenshot({path:output+'/analytics-'+width+'.png',animations:'disabled'});
+        await page.getByRole('link',{name:'Advanced search',exact:true}).click();
+        await page.getByRole('heading',{name:'Find an anime'}).waitFor();
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Advanced search overflow');
+        await page.screenshot({path:output+'/advanced-search-'+width+'.png',animations:'disabled'});
         await page.goto(origin+'/maintenance');
         await page.getByRole('heading',{name:'Metadata and cover maintenance',exact:true}).waitFor();
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Maintenance overflow');

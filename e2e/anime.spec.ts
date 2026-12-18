@@ -500,6 +500,51 @@ test('large catalogues scroll continuously, retain footer and search all titles'
 });
 
 
+test('Novel-style header and advanced search route use the authenticated catalogue locally',async({page})=>{
+  const item=(id:string,title:string,genre:string)=>({kind:'anime',id,title,aliases:[],genres:[genre],synopsis:'',seasons:[]});
+  const saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:[item('a','Fictional Alpha','Fantasy'),item('b','Fictional Beta','Drama'),item('c','Other title','Fantasy')],progress:[{animeId:'a',status:'completed',updatedAt:'2026-01-01',watchedEpisodeIds:[],tags:['Comfort'],collectionIds:[],rating:8,comment:'Enjoyable romance'},{animeId:'b',status:'planned',updatedAt:'2026-01-01',watchedEpisodeIds:[],tags:[],collectionIds:[],rating:5}],collections:[],seasonAnnotations:[]};
+  const calls:string[]=[];page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/api/metadata/'))calls.push(r.url());});
+  await page.route('**/api/library',route=>route.fulfill({json:saved}));
+  await page.setViewportSize({width:1860,height:900});
+  await page.goto('/all-anime');
+  const launch=page.getByRole('link',{name:'Advanced search',exact:true});
+  await expect(launch).toHaveAttribute('href','/advanced-search');
+  await expect.poll(()=>page.locator('.private-topbar').evaluate(el=>Math.abs(el.getBoundingClientRect().left))).toBeLessThan(2);
+  await expect.poll(()=>page.locator('.journal-navigation').evaluate(el=>Math.abs(el.getBoundingClientRect().left))).toBeLessThan(2);
+  await expect.poll(()=>page.locator('.top-actions').evaluate(el=>{const search=el.querySelector('.global-anime-search')!.getBoundingClientRect(),advanced=el.querySelector('.advanced-search-launch')!.getBoundingClientRect(),theme=el.querySelector('.theme-menu')!.getBoundingClientRect();return search.right<=advanced.left&&advanced.right<=theme.left;})).toBe(true);
+  await launch.click();
+  await expect(page).toHaveURL(/\/advanced-search$/);
+  await expect(page.getByRole('heading',{name:'Find an anime'})).toBeVisible();
+  const results=page.locator('.advanced-result');
+  await expect(results).toHaveCount(3);
+  await page.getByLabel('Minimum rating',{exact:true}).selectOption('7');
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText('Fictional Alpha');
+  await page.getByLabel('Search personal comments').fill('unmatched');
+  await expect(results).toHaveCount(0);
+  await page.getByLabel('Match any (union)').check();
+  await expect(results).toHaveCount(1);
+  await page.getByLabel('Search by anime title or alias').fill('Beta');
+  await expect(page.getByRole('searchbox',{name:'Search titles or aliases'})).toHaveValue('Beta');
+  await expect(results).toHaveCount(0);
+  await page.getByRole('button',{name:'Clear all',exact:true}).click();
+  await expect(results).toHaveCount(3);
+  await page.getByRole('searchbox',{name:'Search titles or aliases'}).fill('Alpha');
+  await expect(page.getByLabel('Search by anime title or alias')).toHaveValue('Alpha');
+  await expect(results).toHaveCount(1);
+  await expect(page).toHaveURL(/\/advanced-search#q=Alpha$/);
+  await page.reload();await expect(results).toHaveCount(1);
+  for(const width of [320,390,768,960,1280,1860]){
+    await page.setViewportSize({width,height:900});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await expect(launch).toBeVisible();
+  }
+  await page.getByRole('link',{name:'View details for Fictional Alpha'}).click();
+  await expect(page.getByRole('heading',{name:'Fictional Alpha',exact:true})).toBeVisible();
+  await page.goBack();await expect(results).toHaveCount(1);
+  expect(calls).toEqual([]);
+});
+
 test('catalogue uses the Novel Library responsive column ceiling without truncating results',async({page})=>{
   const saved={schemaVersion:1,mediaKind:'anime',revision:1,entries:Array.from({length:19},(_,i)=>({kind:'anime',id:'grid-'+i,title:'Fictional grid '+String(i).padStart(2,'0'),aliases:[],genres:['Fantasy'],synopsis:'',seasons:[]})),progress:[],collections:[],seasonAnnotations:[]};
   await page.route('**/api/library',route=>route.fulfill({json:saved}));
