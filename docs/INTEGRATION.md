@@ -9,7 +9,7 @@ No shared runtime dependency. The deployed journal imports no Shared Core packag
 ## Planned integration points
 1. `@taiyou/contracts`: experimental namespaced media identity and personal rating semantics. Requires version stability, compile-time type checks AND runtime schema validation before use.
 2. `@taiyou/ui`: stateless presentation primitives, explicit accessibility and theming contracts. Avoid importing shared business actions or storage code.
-3. Hub link: a public HTTPS route to this application. Never embed private information in URL query parameters.
+3. Hub navigation is already implemented in both directions (Hub destination and Anime footer). Never embed private information in URL query parameters.
 4. Optional opt-in cross-media search: future server-side aggregator designed for authorisation, not browser reads against the other private datasets.
 5. Optional cross-media collections: separate opt-in feature requiring `{kind, namespace, localId}` references and conflict migration. Existing novel collections must not be rewritten.
 

@@ -4,7 +4,7 @@
 This repository owns the complete private anime journal, its server API, metadata enrichment and UI. Refer to `AGENTS.md` and the documentation index and relevant current contracts before editing. Other Taiyou repositories have independent owners and release processes.
 
 ## Starting a task
-1. Inspect latest `master`, branches, open PRs and CI; identify whether a previous session is already modifying these files.
+1. Follow the mandatory dynamic discovery in AGENTS.md: inspect the local working tree when available, current master, recent commits/diffs, branches, open PRs/issues, CI and deployed evidence; identify concurrent work.
 2. Read `README.md`, `AGENTS.md`, architecture, data contracts, security, roadmap and the dedicated session handover.
 3. Reproduce the real issue, write precise acceptance criteria, estimate data/privacy/performance effects and identify affected users.
 4. Create a short-lived branch from latest master. Keep the diff focused.
@@ -26,3 +26,5 @@ Propose interfaces to the owning repo instead of editing sibling repos. Shared C
 
 ## Reporting
 Always distinguish scaffold from implemented product, unverified from tested, committed from merged, merged from deployed, and manual settings from programmatically applied settings. Include exact PR/workflow links and unaddressed issues.
+
+Reconcile affected canonical docs and the Engineering Control Centre project record after material changes as required by AGENTS.md. Report source-only, synthetic, deployed and owner-accepted states separately.

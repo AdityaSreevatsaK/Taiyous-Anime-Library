@@ -15,6 +15,9 @@ Current decisions, with historical rationale retained in ADR files.
 | [ADR-009 TVmaze enrichment](adr/009-tvmaze-enrichment.md) | Accepted, implemented with later catalogue enrichment refinements |
 | [ADR-010 Catalogue enrichment](adr/010-catalogue-enrichment.md) | Implemented; foreground resumable and background revision-guarded missing metadata |
 | [ADR-011 Private editorial UI and protected releases](adr/011-private-editorial-and-security.md) | Implemented and verified; account measures remain outstanding |
+| Concurrent edits (#25) | Implemented; bounded three-way reconciliation, overlapping conflicts preserve draft |
+| Production-only CI (#28) | Accepted; local exact-build PR checks, live master verification, quality remains required |
+| Continuous catalogue (#29–30) | Accepted; pagination retired, six-column desktop maximum; Novel parity and local advanced search |
 | [RFC-001 Shared UI](RFC_SHARED_UI_001.md) | Candidate only, not adopted |
 
 ## Open decisions
