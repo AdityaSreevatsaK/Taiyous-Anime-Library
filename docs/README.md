@@ -12,6 +12,7 @@ Current source, tests, workflows and live GitHub observations take precedence ov
 | [Operations](OPERATIONS.md) | Development, CI, enrichment, deployment and rollback |
 | [Testing](TESTING.md) | Current test gates and acceptance limitations |
 | [Release status](RELEASE_STATUS.md) | Dated exact-commit evidence and open items |
+| [Project history](PROJECT_HISTORY.md) | Vision, milestones and lessons (historical) |
 | [Design system](DESIGN_SYSTEM.md) | Current UX and accessibility |
 | [Development preview](DEMO_PREVIEW.md) | Explicit local fixtures; no public demo |
 | [Integration](INTEGRATION.md) | Independent sibling applications |
