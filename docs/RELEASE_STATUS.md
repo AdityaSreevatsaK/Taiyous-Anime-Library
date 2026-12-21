@@ -21,3 +21,6 @@
 [Issue #15](https://github.com/AdityaSreevatsaK/Taiyous-Anime-Library/issues/15) is the only open issue observed; retain until owner acceptance. Review real-device use, cross-device conflict and recovery, assistive technology, artwork resolution, cover transfer sizes and provider coverage. Account-only controls (MFA, push protection, dependency alerts, token scope, edge protection and private backup/Time Travel retention) require dashboard verification. No Cloudflare Access rollout or new backup service authorised. Keep synthetic and live evidence distinct. Documentation-only commits do not themselves certify a new deployment.
 
 See [project evolution](PROJECT_HISTORY.md), [testing](TESTING.md), [security](SECURITY.md) and [roadmap](ROADMAP.md).
+
+## Subsequent documentation release
+PR #31 merged at `3d0c4a082ac039842ee9ed0c5531dc5d7864f666`; [master quality and production verification](https://github.com/AdityaSreevatsaK/Taiyous-Anime-Library/actions/runs/50611970285) and [scheduled enrichment](https://github.com/AdityaSreevatsaK/Taiyous-Anime-Library/actions/runs/50771526732) succeeded. The dated feature baseline above remains valid; see OPERATIONS.md for the separate Actions inventory and housekeeping checkpoint. No personal catalogue was accessed.

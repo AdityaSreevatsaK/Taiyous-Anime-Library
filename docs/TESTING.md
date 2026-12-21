@@ -10,8 +10,8 @@ Use Node 22+; CI uses Ubuntu 24.04 and pinned actions. Run `npm ci`, `npm run ty
 4. Full Chromium browser tests plus targeted native scroll-spine regression on Firefox and WebKit (Playwright's engine, not a physical Safari device).
 5. Same-repository PR: exact-base synthetic benchmark. Both builds open /all-anime. Three alternating cold trials on 200 fictional records under equal network conditions; compare first cards, scores and reference bytes. No live latency claims.
 6. PR: `node scripts/verify-pages.mjs --local-build` serves the exact production bundle on loopback, compares HTML, JS/CSS and favicon hashes, verifies private-only entry with mocked API, captures synthetic responsive screenshots at 320/390/768/960/1280/1860px and checks four themes and management destinations at 390/1860px. No Cloudflare preview deployment, credentials or live edge probes. Master push: `node scripts/verify-pages.mjs` verifies exact production Pages assets, route shells, live response/security headers and signed-out API rejection, then repeats the visual checks. A provider timeout or asset mismatch fails production verification. Production readiness deadline 12 minutes, job bound 20 minutes.
-7. Upload synthetic evidence only, retention 7 days; overwrite on rerun.
-8. Master push only: check presence of four enrichment secrets, never values.
+7. Master push only: check presence of four enrichment secrets, never values.
+8. Upload synthetic evidence once per eligible run, after all checks: successful same-repository PRs retain one day; failures and successful master deployment evidence retain seven days; overwrite on rerun. Cancelled runs and fork PRs do not upload. No persistent npm cache; lockfile install remains mandatory. PR concurrency cancels superseded revisions only; master checks and serialized enrichment remain independent.
 
 ## Coverage
 
