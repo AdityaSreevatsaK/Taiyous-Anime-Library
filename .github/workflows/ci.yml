@@ -3,6 +3,11 @@ on:
   push:
     branches: [master]
   pull_request:
+# Superseded revisions of the same PR need not compete for runners.
+# Master release checks remain independent and are never cancelled by a PR.
+concurrency:
+  group: anime-quality-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -17,7 +22,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-          cache: npm
+          # Avoid persistent per-ref npm caches; npm ci remains lockfile-bound.
       - name: Scan reachable Git history for credentials
         run: bash scripts/security-scan.sh history
       - run: npm ci --no-audit --no-fund
@@ -54,15 +59,6 @@ jobs:
       - name: Verify exact deployed production Pages assets and security
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: node scripts/verify-pages.mjs
-      - name: Upload synthetic release evidence
-        if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: anime-release-evidence
-          path: release-evidence/
-          if-no-files-found: ignore
-          retention-days: 7
-          overwrite: true
       - name: Check enrichment configuration (presence only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         env:
@@ -72,3 +68,21 @@ jobs:
           HAS_HF_OWNER_SUBJECT: ${{ secrets.HF_OWNER_SUBJECT != '' }}
         run: |
           node --input-type=module -e 'const required=["CF_ACCOUNT_ID","ANIME_D1_ID","ANIME_D1_TOKEN","HF_OWNER_SUBJECT"];const missing=required.filter(n=>process.env["HAS_"+n]!=="true");console.log("Enrichment configuration: "+(missing.length?"missing "+missing.join(", "):"all four present"));if(missing.length)process.exitCode=1;'
+      - name: Upload routine PR evidence
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: anime-release-evidence
+          path: release-evidence/
+          if-no-files-found: ignore
+          retention-days: 1
+          overwrite: true
+      - name: Upload deployment evidence or failure diagnostics
+        if: (success() && github.event_name == 'push' && github.ref == 'refs/heads/master') || (failure() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository))
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: anime-release-evidence
+          path: release-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
