@@ -8,7 +8,7 @@ import type { AnimeEntry, AnimeProgress, AnimeWatchStatus, AnimeFormat, AnimeEpi
 import { decodeLibrary, emptyLibrary, type LibrarySnapshot } from './domain/library';
 import { IndexedDbLibraryRepository, RevisionConflict } from './domain/libraryRepository';
 import { CloudLibraryRepository, SignInRequired, signOut } from './domain/cloudLibraryRepository';
-import {saveReconciled} from './domain/reconcileLibrary';
+import {saveReconciled,type UnconfirmedSave} from './domain/reconcileLibrary';
 import {autosaveDelay,nextFailure,rebaseDraft,resumeAfterEdit,type SaveFailure} from './domain/saveRecovery';
 import {openSessionChannel} from './domain/sessionChannel';
 import {SaveRecovery} from './components/SaveRecovery';
@@ -120,7 +120,9 @@ export default function App() {
   // Latest draft, readable by a save that started before the most recent edit.
   const draft=useRef<LibrarySnapshot>(snapshot);
   const replacingBackup=useRef(false);
-  function acceptSaved(value:LibrarySnapshot,next=value){savedBase.current=value;draft.current=next;replacingBackup.current=false;setSnapshot(next);}
+  // Saves of this draft whose replies were lost; replaced whenever the draft stops descending from them.
+  const unconfirmed=useRef<UnconfirmedSave[]>([]);
+  function acceptSaved(value:LibrarySnapshot,next=value){savedBase.current=value;draft.current=next;replacingBackup.current=false;unconfirmed.current=[];setSnapshot(next);}
   // Invalidate in-flight reads synchronously before any local mutation or save.
   const mutationEpoch = useRef(0);
   // Counts session endings so that a response already in flight cannot restore a cleared library.
@@ -228,7 +230,7 @@ export default function App() {
     if(lock.current&&(fullRestore||!saveInFlight.current)){setError('A save is in progress. Please try again once it finishes.');return false;}
     try {
       const validated=decodeLibrary(next),editedAt=Date.now();
-      if(fullRestore)replacingBackup.current=true;
+      if(fullRestore){replacingBackup.current=true;unconfirmed.current=[];}
       mutationEpoch.current++;draft.current=validated;setSnapshot(validated);markDirty(true);
       setSaveFailure(failure=>failure&&resumeAfterEdit(failure,editedAt));
       setError('');setMessage('');if(successMessage)confirmedAction.current=successMessage;
@@ -244,7 +246,7 @@ export default function App() {
     lock.current=true;saveInFlight.current=true;mutationEpoch.current++;confirmedAction.current='';
     setSaving(true);setMessage('');if(manual)setError('');
     try {
-      const saved=await saveReconciled(repository,savedBase.current,submitted,!replacingBackup.current);
+      const saved=await saveReconciled(repository,savedBase.current,submitted,!replacingBackup.current,unconfirmed.current);
       const next=rebaseDraft(submitted,draft.current,saved),pending=next!==saved;
       if(pending)confirmedAction.current||=confirmed;
       // Commit before another input event can build an edit from the previous revision.
@@ -679,6 +681,7 @@ export default function App() {
     {cloudMode&&<BulkMetadata onOpen={setMetadataOpen} reference={reference} snapshot={snapshot} disabled={working||dirty||saveConflict||needsLogin||!online} onRunning={running=>{lock.current=running;mutationEpoch.current++;setEnriching(running);}} review={entry=>{choose(entry);}} checkpoint={async next=>{
       const losses=sessionLosses.current;
       try {
+        // A failed checkpoint never becomes the draft, so it must not be remembered as its ancestor.
         const saved=await saveReconciled(repository,savedBase.current,next);
         if(losses!==sessionLosses.current)throw new SignInRequired();
         acceptSaved(saved);markDirty(false);return saved;

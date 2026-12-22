@@ -35,20 +35,41 @@ export function reconcileLibrary(base:LibrarySnapshot,draft:LibrarySnapshot,remo
   }catch{throw new RevisionConflict();}
 }
 
+/** A write whose outcome is unknown. `sent` differs from `draft` when it was merged with newer remote data. */
+export interface UnconfirmedSave {draft:LibrarySnapshot;sent:LibrarySnapshot}
+// Snapshots can be large. Forgetting an old one only means that a conflict is shown instead.
+const MAX_UNCONFIRMED=8;
+function remember(unconfirmed:UnconfirmedSave[],draft:LibrarySnapshot,sent:LibrarySnapshot){
+  if(unconfirmed.some(item=>item.sent===sent))return;
+  unconfirmed.push({draft,sent});
+  if(unconfirmed.length>MAX_UNCONFIRMED)unconfirmed.shift();
+}
+/** The remote is our own write only if it is the very next revision and its whole content matches. */
+function wasApplied(sent:LibrarySnapshot,remote:LibrarySnapshot){
+  return remote.revision===sent.revision+1&&equal(decodeLibrary({...sent,revision:remote.revision}),decodeLibrary(remote));
+}
+
 /** Keep the original common ancestor and original draft across bounded CAS retries.
  * Never adopt an unsuccessful intermediate rebase as the saved baseline.
+ * `unconfirmed` carries writes with a lost reply between calls. Every later `draft` must descend from
+ * the drafts in it, so callers must replace it whenever they replace the draft.
  * Full backup restoration has replacement semantics and is deliberately strict.
  */
-export async function saveReconciled(repository:LibraryRepository,base:LibrarySnapshot,draft:LibrarySnapshot,allowReconcile=true):Promise<LibrarySnapshot>{
+export async function saveReconciled(repository:LibraryRepository,base:LibrarySnapshot,draft:LibrarySnapshot,allowReconcile=true,unconfirmed:UnconfirmedSave[]=[]):Promise<LibrarySnapshot>{
   if(base.revision!==draft.revision)throw new RevisionConflict();
-  let candidate=draft;
+  let candidate=draft,ancestor=base;
   for(let attempt=0;attempt<4;attempt++){
     try{return await repository.save(candidate.revision,candidate);}
     catch(error){
-      if(!(error instanceof RevisionConflict)||!allowReconcile||attempt===3)throw error;
+      if(!allowReconcile)throw error;
+      if(!(error instanceof RevisionConflict)){remember(unconfirmed,draft,candidate);throw error;}
+      if(attempt===3)throw error;
       const latest=await repository.load();
       if(latest.revision<=candidate.revision)throw error;
-      candidate=reconcileLibrary(base,draft,latest);
+      // Compare with the draft behind our own write, not with `sent`: a merged `sent` also holds another
+      // device's changes, which would then look as if this draft had removed them.
+      ancestor=unconfirmed.find(item=>wasApplied(item.sent,latest))?.draft??ancestor;
+      candidate=reconcileLibrary(ancestor,draft,latest);
     }
   }
   throw new RevisionConflict();

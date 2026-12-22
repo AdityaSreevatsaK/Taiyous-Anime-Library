@@ -146,3 +146,30 @@ test('a temporary failure stays visible while scrolled and retries automatically
   await expect(status).toHaveCount(0);
   expect(saved.progress[0]?.rating).toBe(8);
 });
+
+test('a stalled save times out and a later edit to the same title saves without a conflict',async({page})=>{
+  let saved=library('stalled'),writes=0;
+  await page.route('**/api/library',route=>{
+    if(route.request().method()==='PUT'){
+      writes++;
+      const next=route.request().postDataJSON();
+      if(next.revision!==saved.revision)return route.fulfill({status:409,json:{error:'Revision conflict'}});
+      saved={...next,revision:saved.revision+1};
+      // The first write is applied, but its reply never arrives.
+      if(writes===1)return;
+    }
+    return route.fulfill({json:saved});
+  });
+  await page.clock.install();
+  await page.goto('/anime#anime=stalled');
+  await rating(page).selectOption('8');
+  await expect.poll(()=>writes).toBe(1);
+  await page.clock.fastForward(91_000);
+  const status=page.getByRole('region',{name:'Save status'});
+  await expect(status).toContainText('could not be reached');
+  await expect(rating(page)).toHaveValue('8');
+  await rating(page).selectOption('9');
+  await expect.poll(()=>saved.progress[0]?.rating).toBe(9);
+  await expect(status).toHaveCount(0);
+  await expect(rating(page)).toHaveValue('9');
+});
