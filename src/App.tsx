@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {flushSync} from 'react-dom';
 import { entries, initialProgress, collections } from './data/catalogue';
 import { episodesFor } from './domain/episodes';
 import { searchCatalogue } from './domain/search';
@@ -8,6 +9,9 @@ import { decodeLibrary, emptyLibrary, type LibrarySnapshot } from './domain/libr
 import { IndexedDbLibraryRepository, RevisionConflict } from './domain/libraryRepository';
 import { CloudLibraryRepository, SignInRequired, signOut } from './domain/cloudLibraryRepository';
 import {saveReconciled} from './domain/reconcileLibrary';
+import {autosaveDelay,nextFailure,rebaseDraft,resumeAfterEdit,type SaveFailure} from './domain/saveRecovery';
+import {openSessionChannel} from './domain/sessionChannel';
+import {SaveRecovery} from './components/SaveRecovery';
 import { addAnime, addSeason, addEpisode, renameAnime, updateSeasonAnnotation, setArchived } from './domain/catalogueCommands';
 import { ImportTools, downloadBackup } from './components/ImportTools';
 import { MetadataTools } from './components/MetadataTools';
@@ -93,9 +97,15 @@ export default function App() {
   const [loaded, setLoaded] = useState(!persistentMode);
   const [enriching,setEnriching]=useState(false);
   const [busy, setBusy] = useState(false);
+  // Saving leaves the journal editable; busy covers reload and sign-out, which replace it.
+  const [saving,setSaving]=useState(false);
+  const working=busy||saving;
   const [needsLogin, setNeedsLogin] = useState(false);
   const [saveConflict,setSaveConflict]=useState(false);
+  const [saveFailure,setSaveFailure]=useState<SaveFailure|null>(null);
   const [dirty, setDirty] = useState(false);
+  const dirtyNow=useRef(false);
+  function markDirty(value:boolean){dirtyNow.current=value;setDirty(value);}
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const confirmedAction=useRef('');
@@ -105,11 +115,31 @@ export default function App() {
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const lock = useRef(false);
+  const saveInFlight=useRef(false);
   const savedBase=useRef<LibrarySnapshot>(snapshot);
+  // Latest draft, readable by a save that started before the most recent edit.
+  const draft=useRef<LibrarySnapshot>(snapshot);
   const replacingBackup=useRef(false);
-  function acceptSaved(value:LibrarySnapshot){savedBase.current=value;replacingBackup.current=false;setSnapshot(value);}
+  function acceptSaved(value:LibrarySnapshot,next=value){savedBase.current=value;draft.current=next;replacingBackup.current=false;setSnapshot(next);}
   // Invalidate in-flight reads synchronously before any local mutation or save.
   const mutationEpoch = useRef(0);
+  // Counts session endings so that a response already in flight cannot restore a cleared library.
+  const sessionLosses=useRef(0);
+  const sessionChannel=useRef<ReturnType<typeof openSessionChannel>|null>(null);
+  // Uses only refs and state setters, so effects may safely keep the first render's copy.
+  function sessionLost(){
+    sessionLosses.current++;mutationEpoch.current++;
+    setNeedsLogin(true);
+    if(dirtyNow.current)return;
+    acceptSaved(emptyLibrary());setLoaded(false);setSaveConflict(false);setSaveFailure(null);setMessage('');
+    setError('Your session has ended. Sign in again to open your library.');
+  }
+  useEffect(()=>{
+    if(!cloudMode)return;
+    const channel=openSessionChannel(()=>sessionLost());
+    sessionChannel.current=channel;
+    return()=>{channel.close();sessionChannel.current=null;};
+  },[]);
   const {entries: allEntries, collections: groups} = snapshot;
   const archivedIds=useMemo(()=>new Set(snapshot.archivedAnimeIds??[]),[snapshot.archivedAnimeIds]);
   const activeEntries=useMemo(()=>allEntries.filter(a=>!archivedIds.has(a.id)),[allEntries,archivedIds]);
@@ -120,8 +150,9 @@ export default function App() {
   useEffect(() => {
     if (!persistentMode) return;
     let active = true;
+    const losses=sessionLosses.current;
     repository.load().then(s => {
-      if (!active) return;
+      if (!active||losses!==sessionLosses.current) return;
       if(cloudMode){
         const id=restoreSignedInRoute();
         const entry=s.entries.find(a=>a.id===id);
@@ -134,7 +165,7 @@ export default function App() {
       acceptSaved(s);
       setLoaded(true);
     }).catch(e => {
-      if(!active)return;
+      if(!active||losses!==sessionLosses.current)return;
       setNeedsLogin(e instanceof SignInRequired);
       setError(e instanceof Error ? e.message : 'Library could not be loaded. Existing data has not been overwritten.');
       if(cloudMode&&e instanceof SignInRequired){
@@ -176,7 +207,7 @@ export default function App() {
   }, [dirty]);
   // Refresh a clean journal when returning from another device or browser tab.
   useEffect(()=>{
-    if(!persistentMode||!loaded||dirty||busy||enriching||saveConflict||needsLogin||!online)return;
+    if(!persistentMode||!loaded||dirty||working||enriching||saveConflict||needsLogin||!online)return;
     let active=true;
     const refresh=async()=>{
       if(document.visibilityState!=='visible'||lock.current)return;
@@ -187,48 +218,76 @@ export default function App() {
           mutationEpoch.current++;
           acceptSaved(latest);
         }
-      } catch(e){if(active&&epoch===mutationEpoch.current&&e instanceof SignInRequired)setNeedsLogin(true);}
+      } catch(e){if(active&&epoch===mutationEpoch.current&&e instanceof SignInRequired)sessionLost();}
     };
     document.addEventListener('visibilitychange',refresh);
     return ()=>{active=false;document.removeEventListener('visibilitychange',refresh);};
-  },[loaded,dirty,busy,enriching,saveConflict,needsLogin,online,snapshot.revision,selectedId]);
-  function apply(next: LibrarySnapshot,fullRestore=false,successMessage='') {
-    if(lock.current){setError('A save is in progress. Please try the edit again once it finishes.');return;}
-    try { const validated=decodeLibrary(next); if(fullRestore)replacingBackup.current=true; mutationEpoch.current++; setSnapshot(validated); setDirty(true); setError(''); setMessage(''); if(successMessage)confirmedAction.current=successMessage; }
-    catch (e) { setError(e instanceof Error ? e.message : 'Invalid change'); }
+  },[loaded,dirty,working,enriching,saveConflict,needsLogin,online,snapshot.revision,selectedId]);
+  function apply(next: LibrarySnapshot,fullRestore=false,successMessage=''):boolean {
+    // Edits made during a save are rebased onto its result. A full restore cannot be merged, so it waits.
+    if(lock.current&&(fullRestore||!saveInFlight.current)){setError('A save is in progress. Please try again once it finishes.');return false;}
+    try {
+      const validated=decodeLibrary(next),editedAt=Date.now();
+      if(fullRestore)replacingBackup.current=true;
+      mutationEpoch.current++;draft.current=validated;setSnapshot(validated);markDirty(true);
+      setSaveFailure(failure=>failure&&resumeAfterEdit(failure,editedAt));
+      setError('');setMessage('');if(successMessage)confirmedAction.current=successMessage;
+      return true;
+    } catch (e) { setError(e instanceof Error ? e.message : 'Invalid change');return false; }
   }
   function perform(fn: () => LibrarySnapshot,successMessage='') {
     try { apply(fn(),false,successMessage); } catch (e) { setError(e instanceof Error ? e.message : 'Unable to apply change'); }
   }
-  async function save() {
+  async function save(manual=false) {
     if (!persistentMode || !loaded || lock.current) return;
-    lock.current = true; mutationEpoch.current++; setBusy(true); setError(''); setMessage('');
-    try { const saved=await saveReconciled(repository,savedBase.current,snapshot,!replacingBackup.current);acceptSaved(saved);setDirty(false);setSaveConflict(false);setMessage(cloudMode?confirmedAction.current:'Saved on this device.');confirmedAction.current=''; }
-    catch (e) { setSaveConflict(e instanceof RevisionConflict);setNeedsLogin(e instanceof SignInRequired);setError(e instanceof Error ? e.message : 'Save failed. Changes remain unsaved.'); }
-    finally { lock.current = false; setBusy(false); }
+    const submitted=draft.current,losses=sessionLosses.current,confirmed=confirmedAction.current;
+    lock.current=true;saveInFlight.current=true;mutationEpoch.current++;confirmedAction.current='';
+    setSaving(true);setMessage('');if(manual)setError('');
+    try {
+      const saved=await saveReconciled(repository,savedBase.current,submitted,!replacingBackup.current);
+      const next=rebaseDraft(submitted,draft.current,saved),pending=next!==saved;
+      if(pending)confirmedAction.current||=confirmed;
+      // Commit before another input event can build an edit from the previous revision.
+      flushSync(()=>{
+        acceptSaved(saved,next);markDirty(pending);setSaveConflict(false);setSaveFailure(null);
+        setNeedsLogin(false);
+        if(!pending)setMessage(cloudMode?confirmed:'Saved on this device.');
+        // Signed out elsewhere while this save was completing.
+        if(losses!==sessionLosses.current)sessionLost();
+      });
+    } catch (e) {
+      confirmedAction.current||=confirmed;
+      if(e instanceof SignInRequired){setSaveFailure(null);sessionLost();}
+      else if(e instanceof RevisionConflict){setSaveFailure(null);setSaveConflict(true);setNeedsLogin(losses!==sessionLosses.current);}
+      else {const failedAt=Date.now();setSaveFailure(failure=>nextFailure(manual?null:failure,e,failedAt));}
+    } finally { lock.current=false;saveInFlight.current=false;setSaving(false); }
   }
   useEffect(()=>{
-    if(!persistentMode||!loaded||!dirty||busy||enriching||saveConflict||needsLogin||error||(cloudMode&&!online))return;
-    const timer=setTimeout(()=>void save(),1800);
+    if(!persistentMode||!loaded||!dirty||working||enriching||saveConflict||needsLogin||(cloudMode&&!online))return;
+    const delay=autosaveDelay(saveFailure,Date.now());
+    if(delay===null)return;
+    const timer=setTimeout(()=>void save(),delay);
     return ()=>clearTimeout(timer);
-  },[snapshot,loaded,dirty,busy,enriching,saveConflict,needsLogin,error,online]);
+  },[snapshot,loaded,dirty,working,enriching,saveConflict,needsLogin,saveFailure,online]);
   async function reloadSaved(){
     if(lock.current)return;
     if(dirty&&!window.confirm('Replace this unsaved draft with the latest saved version? Export your draft first if you need it.'))return;
+    const losses=sessionLosses.current;
     lock.current=true;mutationEpoch.current++;setBusy(true);setError('');
     try{
       const latest=await repository.load();
+      if(losses!==sessionLosses.current)throw new SignInRequired();
       acceptSaved(latest);browseShelf('all');
-      setDirty(false);setSaveConflict(false);setNeedsLogin(false);confirmedAction.current='';setMessage('Latest saved library loaded.');
-    }catch(e){setNeedsLogin(e instanceof SignInRequired);setError(e instanceof Error?e.message:'Reload failed');}
+      markDirty(false);setSaveConflict(false);setNeedsLogin(false);setSaveFailure(null);confirmedAction.current='';setMessage('Latest saved library loaded.');
+    }catch(e){if(e instanceof SignInRequired)sessionLost();else setError(e instanceof Error?e.message:'Reload failed');}
     finally{lock.current=false;setBusy(false);}
   }
   async function logout(allDevices=false) {
     if (!cloudMode || lock.current || (dirty && !window.confirm('Discard unsaved edits and sign out?'))) return;
     if(allDevices&&!window.confirm('Sign out of every Anime Library session, including this device?'))return;
     lock.current=true;mutationEpoch.current++;setBusy(true);
-    try { await signOut(allDevices); acceptSaved(emptyLibrary());setDirty(false);try{clearSignIn(window.sessionStorage);}catch{/* unavailable */}window.location.replace('/?auth=signed-out'); }
-    catch(e){setError(e instanceof Error?e.message:'Sign-out failed');}
+    try { await signOut(allDevices); sessionChannel.current?.announceSignOut();acceptSaved(emptyLibrary());markDirty(false);try{clearSignIn(window.sessionStorage);}catch{/* unavailable */}window.location.replace('/?auth=signed-out'); }
+    catch(e){if(e instanceof SignInRequired)sessionLost();else setError(e instanceof Error?e.message:'Sign-out failed');}
     finally{lock.current=false;setBusy(false);}
   }
   useEffect(()=>{
@@ -339,7 +398,9 @@ export default function App() {
   }
   const metrics=libraryStats(snapshot);
   const {completed,watching,watchedTotal}=metrics;
-  const cloud=cloudPresentation({online,needsLogin,busy,enriching,dirty,saveConflict,error});
+  const cloud=cloudPresentation({online,needsLogin,busy:working,enriching,dirty,saveConflict,error:error||(saveFailure?.message??'')});
+  const saveProblem=!persistentMode?undefined:needsLogin?'sign-in':saveConflict?'conflict':saveFailure?'failed':undefined;
+  function exportDraft(){try{downloadBackup(snapshot);}catch(e){setError(e instanceof Error?e.message:'Export failed');}}
   const filtersActive=Boolean(query||statusFilter!=='all'||genreFilter!=='all'||coverFilter!=='all'||collectionFilter||tagFilter||favouritesOnly||romanceFilter!=='all'||endingFilter||rewatchFilter);
   const extraFiltersActive=Boolean(query||genreFilter!=='all'||coverFilter!=='all'||collectionFilter||tagFilter||romanceFilter!=='all'||endingFilter||rewatchFilter);
   function clearFilters(){openCatalogue({...defaultCatalogueView(),showArchived,sort,view,...(cloudMode?{statusFilter,favouritesOnly}:{})});}
@@ -354,9 +415,9 @@ export default function App() {
           <span className="compact-wordmark" aria-hidden="true"><strong>TAIYOU'S</strong><small>ANIME LIBRARY</small></span>
         </a>
         {cloudMode?<CloudConnection {...cloud}
-          canSave={!busy&&!enriching&&dirty&&online&&!needsLogin}
-          canSignOut={!busy&&!enriching&&online&&!needsLogin}
-          onSave={()=>void save()} onSignOut={allDevices=>void logout(allDevices)}/>:<span className="demo-pill">{localMode?'Local journal · not signed in':'Synthetic demo'}</span>}
+          canSave={!working&&!enriching&&dirty&&online&&!needsLogin}
+          canSignOut={!working&&!enriching&&online&&!needsLogin}
+          onSave={()=>void save(true)} onSignOut={allDevices=>void logout(allDevices)}/>:<span className="demo-pill">{localMode?'Local journal · not signed in':'Synthetic demo'}</span>}
         <div className="top-actions">
         {cloudMode&&<label className="global-anime-search"><UiIcon name="search"/><span className="search-label">Search all anime</span><input type="search" aria-label="Search titles or aliases" placeholder="Search all anime…" autoComplete="off" value={query} maxLength={200} onChange={e=>globalSearch(e.target.value)}/>{query&&<button type="button" aria-label="Clear global search" onClick={()=>globalSearch('')}>×</button>}</label>}
         {cloudMode&&<a className="advanced-search-launch" href={advancedSearchUrl(query)} aria-label="Advanced search" aria-current={management==='advanced-search'?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openManagement('advanced-search');}}}><UiIcon name="search"/><span>Advanced search</span></a>}
@@ -368,6 +429,8 @@ export default function App() {
       {!online && <p className="notice" role="status">{cloudMode?'Offline. Keep this tab open to retain unsaved edits.':'Offline'}</p>}
     </header>
 
+    {saveProblem&&<SaveRecovery problem={saveProblem} failure={saveFailure} saving={saving} disabled={working||enriching||(cloudMode&&!online)}
+      onRetry={()=>void save(true)} onExport={exportDraft} onReload={()=>void reloadSaved()}/>}
     <fieldset className={'journal-workspace'+(detailOpen?' detail-workspace':'')} disabled={busy||enriching}>
       <nav className="journal-navigation" aria-label="Journal views">
         <div className="shelf-nav-links">
@@ -391,12 +454,11 @@ export default function App() {
         <button onClick={()=>{if(homeOpen)closeDetail();setShowImport(v=>!v);}} aria-expanded={showImport}>{persistentMode?'Import / restore':'Try sample import'}</button>
         {persistentMode && <button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(e instanceof Error?e.message:'Export failed');}}}>Export backup</button>}
         </div></details>
-        {persistentMode && <>          <button className="primary-action save-library-action" disabled={!dirty||(cloudMode&&!online)} onClick={()=>void save()}>Save library</button>
-          <span role="status">{busy?'Saving…':dirty?'Unsaved changes':message||(cloudMode?'':'No unsaved changes')}</span>{cloudMode&&<button onClick={()=>void logout()}>Sign out</button>}</>}
+        {persistentMode && <>          <button className="primary-action save-library-action" disabled={working||!dirty||(cloudMode&&!online)} onClick={()=>void save(true)}>Save library</button>
+          <span role="status">{working?'Saving…':dirty?'Unsaved changes':message||(cloudMode?'':'No unsaved changes')}</span>{cloudMode&&<button onClick={()=>void logout()}>Sign out</button>}</>}
       </div>}
-      {cloudMode&&<div className="journal-announcement" role="status">{busy?'Saving…':enriching?'Metadata maintenance in progress':dirty?'Unsaved changes':message}</div>}
+      {cloudMode&&<div className="journal-announcement" role="status">{saveProblem?'':working?'Saving…':enriching?'Metadata maintenance in progress':dirty?'Unsaved changes':message}</div>}
       {error && <p className="journal-error" role="alert">{error}</p>}
-      {persistentMode&&(saveConflict||needsLogin)&&<div className="import-panel"><h3>Recover unsaved changes</h3><p>Your draft has not been discarded. Overlapping changes or repeated concurrent saves need your review. Export it before reloading or signing in again.</p><div className="journal-toolbar"><button onClick={()=>{try{downloadBackup(snapshot);}catch(e){setError(String(e));}}}>Export unsaved draft</button><button onClick={()=>void reloadSaved()}>Reload saved library</button>{cloudMode&&needsLogin&&<button onClick={()=>{if(window.confirm('Have you exported any unsaved edits? Signing in leaves this page.'))startSignIn();}}>Sign in again</button>}</div></div>}
       {showAdd && <form className="journal-form" onSubmit={e=>{
         e.preventDefault(); const data=new FormData(e.currentTarget);
         try {
@@ -412,7 +474,7 @@ export default function App() {
         <button className="primary-action" type="submit">Create anime</button>
       </form>}
 
-      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={(next,fullRestore)=>{apply(next,fullRestore,fullRestore?'Library restored.':'Import completed.');browseShelf('all');setShowImport(false);}}/>}
+      {showImport && <ImportTools snapshot={snapshot} localMode={persistentMode} onApply={(next,fullRestore)=>{if(!apply(next,fullRestore,fullRestore?'Library restored.':'Import completed.'))return;browseShelf('all');setShowImport(false);}}/>}
     {homeOpen&&<EditorialHome entries={activeEntries} progress={progress} collections={groups} onOpen={choose} onBrowse={browseShelf} onGenre={browseGenre} onCollection={browseCollection}/>}
     {management==='analytics'&&<LibraryAnalytics total={activeEntries.length} metrics={metrics}/>}
     {management==='advanced-search'&&<AdvancedAnimeSearch entries={activeEntries} progress={progress} collections={groups} nameQuery={query} onNameQueryChange={globalSearch} onOpen={choose} onClose={()=>browseShelf('all')}/>}
@@ -614,11 +676,13 @@ export default function App() {
     </fieldset>
     <div className="background-tools management-page" hidden={management!=='maintenance'&&!enriching}>
     {management==='maintenance'&&<><h2 id="management-heading" tabIndex={-1}>Metadata and cover maintenance</h2><p className="management-note">Routine enrichment runs through the scheduled workflow. Manual recovery and review are available here.</p></>}
-    {cloudMode&&<BulkMetadata onOpen={setMetadataOpen} reference={reference} snapshot={snapshot} disabled={busy||dirty||saveConflict||needsLogin||!online} onRunning={running=>{lock.current=running;mutationEpoch.current++;setEnriching(running);}} review={entry=>{choose(entry);}} checkpoint={async next=>{
+    {cloudMode&&<BulkMetadata onOpen={setMetadataOpen} reference={reference} snapshot={snapshot} disabled={working||dirty||saveConflict||needsLogin||!online} onRunning={running=>{lock.current=running;mutationEpoch.current++;setEnriching(running);}} review={entry=>{choose(entry);}} checkpoint={async next=>{
+      const losses=sessionLosses.current;
       try {
         const saved=await saveReconciled(repository,savedBase.current,next);
-        acceptSaved(saved);setDirty(false);return saved;
-      } catch(e){setSaveConflict(e instanceof RevisionConflict);setNeedsLogin(e instanceof SignInRequired);throw e;}
+        if(losses!==sessionLosses.current)throw new SignInRequired();
+        acceptSaved(saved);markDirty(false);return saved;
+      } catch(e){setSaveConflict(e instanceof RevisionConflict);if(e instanceof SignInRequired)sessionLost();throw e;}
     }}/>}
     </div>
     {cloudMode?<SiteFooter/>:<footer>{localMode?'Local development journal · Automatic device saves · No cloud connection':'Synthetic development journal'}</footer>}
