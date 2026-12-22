@@ -1,5 +1,5 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {CloudLibraryRepository,SignInRequired,TransientFailure} from './cloudLibraryRepository';
+import {CloudLibraryRepository,LIBRARY_TIMEOUT,SignInRequired,TransientFailure} from './cloudLibraryRepository';
 import {emptyLibrary} from './library';
 import {RevisionConflict} from './libraryRepository';
 
@@ -24,6 +24,23 @@ describe('cloud save failures',()=>{
     expect(await status(502)).toBeInstanceOf(TransientFailure);
     expect(await status(429)).toMatchObject({retryAfterSeconds:60});
     expect(await status(429,'{}',{'Retry-After':'90'})).toMatchObject({retryAfterSeconds:90});
+  });
+  it.each(['headers','body'])('times out as a temporary failure while waiting for the %s',async stalled=>{
+    vi.useFakeTimers();
+    try{
+      vi.stubGlobal('fetch',vi.fn((_url:string,{signal}:{signal:AbortSignal})=>{
+        const aborted=new Promise<never>((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)));
+        if(stalled==='headers')return aborted;
+        return Promise.resolve(new Response(new ReadableStream({start(stream){aborted.catch(error=>stream.error(error));}})));
+      }));
+      let outcome:unknown='pending';
+      const save=new CloudLibraryRepository().save(0,emptyLibrary()).catch((error:unknown)=>{outcome=error;});
+      await vi.advanceTimersByTimeAsync(LIBRARY_TIMEOUT-1);
+      expect(outcome).toBe('pending');
+      await vi.advanceTimersByTimeAsync(1);
+      await save;
+      expect(outcome).toBeInstanceOf(TransientFailure);
+    }finally{vi.useRealTimers();}
   });
   it('never marks sign-in, conflict or rejected saves as temporary',async()=>{
     expect(await status(401)).toBeInstanceOf(SignInRequired);
