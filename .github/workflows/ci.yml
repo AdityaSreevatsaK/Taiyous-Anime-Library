@@ -15,14 +15,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           # Avoid persistent per-ref npm caches; npm ci remains lockfile-bound.
+          package-manager-cache: false
       - name: Scan reachable Git history for credentials
         run: bash scripts/security-scan.sh history
       - run: npm ci --no-audit --no-fund
@@ -70,7 +71,7 @@ jobs:
           node --input-type=module -e 'const required=["CF_ACCOUNT_ID","ANIME_D1_ID","ANIME_D1_TOKEN","HF_OWNER_SUBJECT"];const missing=required.filter(n=>process.env["HAS_"+n]!=="true");console.log("Enrichment configuration: "+(missing.length?"missing "+missing.join(", "):"all four present"));if(missing.length)process.exitCode=1;'
       - name: Upload routine PR evidence
         if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: anime-release-evidence
           path: release-evidence/
@@ -79,7 +80,7 @@ jobs:
           overwrite: true
       - name: Upload deployment evidence or failure diagnostics
         if: (success() && github.event_name == 'push' && github.ref == 'refs/heads/master') || (failure() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository))
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: anime-release-evidence
           path: release-evidence/
